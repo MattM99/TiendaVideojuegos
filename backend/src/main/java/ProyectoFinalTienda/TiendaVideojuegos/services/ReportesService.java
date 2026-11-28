@@ -9,6 +9,8 @@ import org.springframework.data.domain.Pageable;
 
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,7 +35,7 @@ public class ReportesService {
                 .alquileresMesActual(reportesRepository.contarAlquileresMes(inicioMes, finMes))
                 .ingresosMes(reportesRepository.ingresosMes(inicioMesDateTime, finMesDateTime))
                 .ingresosPenalizacionesMes(reportesRepository.totalPenalizaciones(inicioMesDateTime, finMesDateTime))
-                .promedioPorAlquiler(reportesRepository.promedioIngresoPorAlquiler(inicioMesDateTime, finMesDateTime))
+                .promedioPorAlquiler(calcularPromedioPorAlquiler(inicioMesDateTime, finMesDateTime))
                 .videojuegosAlquilados(reportesRepository.contarVideojuegosAlquilados())
                 .juegosMasAlquilados(obtenerTopJuegos())
                 .generosMasAlquilados(obtenerTopGeneros())
@@ -41,6 +43,16 @@ public class ReportesService {
                 .clientesFrecuentes(obtenerTopClientes())
                 .build();
     }
+    private BigDecimal calcularPromedioPorAlquiler(LocalDateTime inicio, LocalDateTime fin) {
+        var totales = reportesRepository.obtenerTotalesPagosMes(inicio, fin);
+        long cantidadPagos = totales.getCantidadPagos();
+        if (cantidadPagos == 0) {
+            return BigDecimal.ZERO;
+        }
+
+        return totales.getSumaMontos().divide(BigDecimal.valueOf(cantidadPagos), 2, RoundingMode.HALF_UP);
+    }
+
     public List<TopJuegosResponse> obtenerTopJuegos() {
         return reportesRepository.obtenerTopJuegos(
                 PageRequest.of(0, 3)

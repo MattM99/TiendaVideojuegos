@@ -79,15 +79,20 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     );
 
     @Query("""
-    SELECT COALESCE(AVG(p.montoFinal), 0)
+    SELECT SUM(p.montoFinal) AS sumaMontos, COUNT(p) AS cantidadPagos
     FROM PagoEntity p
     WHERE p.fechaCreacion >= :inicio
       AND p.fechaCreacion < :fin
 """)
-    BigDecimal promedioIngresoPorAlquiler(
+    TotalesPagosMes obtenerTotalesPagosMes(
             @Param("inicio") LocalDateTime inicio,
             @Param("fin") LocalDateTime fin
     );
+
+    interface TotalesPagosMes {
+        BigDecimal getSumaMontos();
+        long getCantidadPagos();
+    }
 
     @Query("""
 SELECT 
