@@ -104,7 +104,7 @@ FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 JOIN i.videojuego v
 GROUP BY v.titulo
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, v.titulo ASC
 """)
     List<TopJuegosResponse> obtenerTopJuegos(Pageable pageable);
 
@@ -117,7 +117,7 @@ FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 JOIN i.videojuego v
 GROUP BY v.genero
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, v.genero ASC
 """)
     List<TopGenerosResponse> obtenerTopGeneros(Pageable pageable);
 
@@ -128,7 +128,7 @@ SELECT
 FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 GROUP BY i.plataforma
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, i.plataforma ASC
 """)
     List<TopPlataformasResponse> obtenerTopPlataformas(Pageable pageable);
 
@@ -142,7 +142,7 @@ SELECT
 FROM AlquilerEntity a
 JOIN a.persona p
 GROUP BY p.id, p.dni, p.nombre, p.apellido
-ORDER BY COUNT(a.alquilerId) DESC
+ORDER BY COUNT(a.alquilerId) DESC, p.id ASC
 """)
     List<TopClientesResponse> obtenerTopClientes(Pageable pageable);
 
