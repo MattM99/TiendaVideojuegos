@@ -31,6 +31,7 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     SELECT COUNT(a)
     FROM AlquilerEntity a
     WHERE a.estadoAlquiler = 'EN_CURSO'
+      AND a.activo = true
 """)
     Long contarActivos();
 
@@ -39,6 +40,7 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     FROM AlquilerEntity a
     WHERE a.fechaFin = :fecha
     AND a.estadoAlquiler = :estado
+      AND a.activo = true
 """)
     Long contarFinalizanPronto(
             @Param("fecha") LocalDate fecha,
@@ -149,6 +151,7 @@ ORDER BY COUNT(a.alquilerId) DESC
     FROM DetalleAlquilerEntity d
     JOIN d.alquiler a
     WHERE a.estadoAlquiler = 'EN_CURSO'
+      AND a.activo = true
 """)
     Long contarVideojuegosAlquilados();
 
