@@ -1,194 +1,155 @@
-@if (errorMessage) {
-
-<div class="error-message" role="alert">
-  {{ errorMessage }}
-</div>
-
-} @else if (dashboard) {
 <div class="dashboard-container">
+  <h1 class="dashboard-title">Dashboard de Reportes</h1>
 
-  <h1 class="dashboard-title">
-    Dashboard de Reportes
-  </h1>
-
-  <!-- KPIs -->
-  <div class="stats-grid">
-
-    <div class="stat-card">
-      <span>Total Alquileres</span>
-      <h2>{{ dashboard.totalAlquileres }}</h2>
+  @if (cargando()) {
+    <p class="loading" role="status">Cargando dashboard...</p>
+  } @else if (errorMessage(); as error) {
+    <div class="error-message">
+      <p role="alert">{{ error }}</p>
+      <button class="retry-button" type="button" (click)="cargarDashboard()">Reintentar</button>
     </div>
+  } @else if (dashboard(); as datos) {
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-heading"><span>Total de Alquileres</span></div>
+        <h2>{{ datos.totalAlquileres }}</h2>
+      </div>
 
-    <div class="stat-card">
-      <span>Activos</span>
-      <h2>{{ dashboard.alquileresActivos }}</h2>
-    </div>
+      <div class="stat-card">
+        <div class="stat-heading"><span>Alquileres en Curso</span></div>
+        <h2>{{ datos.alquileresActivos }}</h2>
+      </div>
 
-    <div class="stat-card">
-      <span>Finalizan Mañana</span>
-      <h2>{{ dashboard.alquileresFinalizanManiana }}</h2>
-    </div>
+      <div class="stat-card">
+        <div class="stat-heading"><span>Finalizan Mañana</span></div>
+        <h2>{{ datos.alquileresFinalizanManiana }}</h2>
+      </div>
 
-    <div class="stat-card">
-      <span>Mes Actual</span>
-      <h2>{{ dashboard.alquileresMesActual }}</h2>
-    </div>
+      <div class="stat-card">
+        <div class="stat-heading"><span>Alquileres del Mes</span></div>
+        <h2>{{ datos.alquileresMesActual }}</h2>
+      </div>
 
-    <div class="stat-card money">
-      <span>Ingresos del Mes</span>
-      <h2>${{ dashboard.ingresosMes }}</h2>
-    </div>
+      <div class="stat-card money">
+        <div class="stat-heading"><span>Ingresos del Mes</span></div>
+        <h2>{{ moneda.format(datos.ingresosMes) }}</h2>
+      </div>
 
-    <div class="stat-card money">
-      <span>Penalizaciones</span>
-      <h2>${{ dashboard.ingresosPenalizacionesMes }}</h2>
-    </div>
+      <div class="stat-card money">
+        <div class="stat-heading"><span>Penalizaciones del Mes</span></div>
+        <h2>{{ moneda.format(datos.ingresosPenalizacionesMes) }}</h2>
+      </div>
 
-    <div class="stat-card">
-      <span>Promedio por Alquiler</span>
-      <h2>${{ dashboard.promedioPorAlquiler }}</h2>
-    </div>
-
-    <div class="stat-card">
-      <span>Videojuegos Alquilados</span>
-      <h2>{{ dashboard.videojuegosAlquilados }}</h2>
-    </div>
-
-  </div>
-
-  <!-- Rankings -->
-  <div class="rankings-grid">
-
-    <!-- Top Juegos -->
-    <div class="ranking-card">
-
-      <h2> Juegos Más Alquilados</h2>
-
-      <table>
-
-        <thead>
-          <tr>
-            <th>Juego</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-
-        <tbody>
-
-          @for (juego of dashboard.juegosMasAlquilados; track juego.titulo) {
-          <tr>
-            <td>{{ juego.titulo }}</td>
-            <td>{{ juego.cantidad }}</td>
-          </tr>
-          }
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-    <!-- Top Géneros -->
-    <div class="ranking-card">
-
-      <h2> Géneros Más Alquilados</h2>
-
-      <table>
-
-        <thead>
-          <tr>
-            <th>Género</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-
-        <tbody>
-
-          @for (genero of dashboard.generosMasAlquilados; track genero.nombre) {
-          <tr>
-            <td>{{ genero.nombre }}</td>
-            <td>{{ genero.cantidad }}</td>
-          </tr>
-          }
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-    <!-- Top Plataformas -->
-    <div class="ranking-card">
-
-      <h2> Plataformas Más Alquiladas</h2>
-
-      <table>
-
-        <thead>
-          <tr>
-            <th>Plataforma</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-
-        <tbody>
-
-          @for (plataforma of dashboard.plataformasMasAlquiladas; track plataforma.nombre) {
-          <tr>
-            <td>{{ plataforma.nombre }}</td>
-            <td>{{ plataforma.cantidad }}</td>
-          </tr>
-          }
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-  </div>
-
-  <!-- Clientes -->
-  <div class="clientes-card">
-
-    <h2> Clientes Frecuentes</h2>
-
-    <table>
-
-      <thead>
-        <tr>
-          <th>DNI</th>
-          <th>Nombre</th>
-          <th>Apellido</th>
-          <th>Alquileres</th>
-        </tr>
-      </thead>
-
-      <tbody>
-
-        @for (cliente of dashboard.clientesFrecuentes; track cliente.dni) {
-
-        <tr>
-          <td>{{ cliente.dni }}</td>
-          <td>{{ cliente.nombre }}</td>
-          <td>{{ cliente.apellido }}</td>
-          <td>{{ cliente.total }}</td>
-        </tr>
-
+      <div class="stat-card money">
+        <div class="stat-heading"><span>Promedio Cobrado del Mes</span></div>
+        <!-- El monto final de un pago registrado es de al menos $ 0,01. -->
+        @if (datos.promedioPorAlquiler === 0 && datos.ingresosMes === 0) {
+          <p class="empty-average">Sin pagos en el período</p>
+        } @else {
+          <h2>{{ moneda.format(datos.promedioPorAlquiler) }}</h2>
         }
+      </div>
 
-      </tbody>
+      <div class="stat-card">
+        <div class="stat-heading"><span>Unidades Alquiladas</span></div>
+        <h2>{{ datos.videojuegosAlquilados }}</h2>
+      </div>
+    </div>
 
-    </table>
+    <div class="rankings-grid">
+      <div class="ranking-card">
+        <h2>Juegos Más Alquilados</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Juego</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (juego of datos.juegosMasAlquilados; track juego.titulo) {
+              <tr>
+                <td>{{ juego.titulo }}</td>
+                <td>{{ juego.cantidad }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-ranking" colspan="2">Sin datos disponibles</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
-  </div>
+      <div class="ranking-card">
+        <h2>Géneros Más Alquilados</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Género</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (genero of datos.generosMasAlquilados; track genero.nombre) {
+              <tr>
+                <td>{{ genero.nombre }}</td>
+                <td>{{ genero.cantidad }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-ranking" colspan="2">Sin datos disponibles</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
+      <div class="ranking-card">
+        <h2>Plataformas Más Alquiladas</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Plataforma</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (plataforma of datos.plataformasMasAlquiladas; track plataforma.nombre) {
+              <tr>
+                <td>{{ plataforma.nombre }}</td>
+                <td>{{ plataforma.cantidad }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-ranking" colspan="2">Sin datos disponibles</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="clientes-card">
+      <h2 id="clientes-frecuentes">Clientes Frecuentes</h2>
+      <div class="table-scroll" role="region" aria-labelledby="clientes-frecuentes" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">DNI</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Apellido</th>
+              <th scope="col">Alquileres</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cliente of datos.clientesFrecuentes; track cliente.dni) {
+              <tr>
+                <td>{{ cliente.dni }}</td>
+                <td>{{ cliente.nombre }}</td>
+                <td>{{ cliente.apellido }}</td>
+                <td>{{ cliente.total }}</td>
+              </tr>
+            } @empty {
+              <tr><td class="empty-ranking" colspan="4">Sin datos disponibles</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
 </div>
-
-} @else if (cargando) {
-
-<div class="loading">
-  Cargando dashboard...
-</div>
-
-}
