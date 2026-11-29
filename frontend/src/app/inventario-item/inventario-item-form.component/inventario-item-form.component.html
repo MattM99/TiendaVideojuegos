@@ -1,5 +1,83 @@
 <h2>{{ isEdit ? 'Editar Item de Inventario' : 'Nuevo Item de Inventario' }}</h2>
 
+@if (isEdit) {
+<div class="form edit-form">
+  @if (errorCarga(); as error) {
+    <p class="error" role="alert">{{ error }}</p>
+  } @else if (inventarioActual(); as inventario) {
+    <section class="edit-section" aria-labelledby="seccion-precio">
+      <h3 id="seccion-precio">Precio diario</h3>
+      <dl class="item-datos">
+        <div><dt>Videojuego</dt><dd>{{ inventario.videojuego.titulo }}</dd></div>
+        <div><dt>Plataforma</dt><dd>{{ inventario.plataforma }}</dd></div>
+      </dl>
+
+      @if (puedeModificar()) {
+        <label for="precio-diario">Precio diario</label>
+        <input id="precio-diario" type="number" [ngModel]="item().precioDiario"
+          (ngModelChange)="updatePrecio($event)" [disabled]="guardandoPrecio()" />
+        @if (precioError(); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+        @if (errorGuardarPrecio(); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+        <button class="section-action" type="button" (click)="guardarPrecio()"
+          [disabled]="!!precioError() || item().precioDiario <= 0 || guardandoPrecio() || procesandoStock()">
+          {{ guardandoPrecio() ? 'Guardando precio...' : 'Guardar precio' }}
+        </button>
+      } @else {
+        <p>Precio diario actual: {{ inventario.precioDiario }}</p>
+      }
+    </section>
+
+    <section class="edit-section" aria-labelledby="seccion-stock">
+      <h3 id="seccion-stock">Agregar stock</h3>
+      @if (stockDesactualizado()) {
+        <p role="status">Los valores de stock están pendientes de actualización.</p>
+      } @else {
+        <dl class="item-datos">
+          <div><dt>Stock total</dt><dd>{{ inventario.stockTotal }}</dd></div>
+          <div><dt>Stock disponible</dt><dd>{{ inventario.stockDisponible }}</dd></div>
+        </dl>
+      }
+
+      @if (stockAgregado()) {
+        <p class="success" role="status">Stock agregado correctamente.</p>
+      }
+      @if (errorStock(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
+
+      @if (stockDesactualizado() && !actualizandoStock()) {
+        <button type="button" (click)="recargarStock()" [disabled]="guardandoPrecio()">
+          Consultar stock actualizado
+        </button>
+      }
+
+      @if (puedeModificar()) {
+        <label for="unidades-agregar">Unidades a agregar</label>
+        <input id="unidades-agregar" type="number" min="1" step="1" [max]="maximoUnidades()"
+          [ngModel]="unidadesAAgregar()" (ngModelChange)="cambiarUnidades($event)"
+          [disabled]="procesandoStock() || stockDesactualizado() || guardandoPrecio()" />
+        @if (unidadesAAgregar() !== null && !cantidadValida()) {
+          <p class="error">Ingresá un número entero mayor que cero, dentro del máximo disponible.</p>
+        }
+        <button class="section-action" type="button" (click)="agregarStock()"
+          [disabled]="!cantidadValida() || procesandoStock() || stockDesactualizado() || guardandoPrecio()">
+          {{ agregandoStock() ? 'Agregando stock...' : 'Agregar stock' }}
+        </button>
+      }
+    </section>
+  } @else {
+    <p role="status">Cargando inventario...</p>
+  }
+
+  <div class="actions">
+    <button class="cancel" type="button" (click)="cancelar()">Cancelar</button>
+  </div>
+</div>
+} @else {
 <div class="form">
   <!-- Seleccionar videojuego -->
   <label>Videojuego</label>
@@ -49,3 +127,4 @@
     <button [disabled]="!canSave()" (click)="guardar()">Guardar</button>
   </div>
 </div>
+}

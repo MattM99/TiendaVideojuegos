@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { VideojuegoModel } from './videojuego.model';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -24,7 +24,7 @@ export class VideojuegoService {
   // Para componentes que solo necesitan la lista simple
   getAll(): Observable<VideojuegoModel[]> {
     return this.http
-      .get<{ content: VideojuegoModel[] }>(`${this.apiUrl}/listar`)
+      .get<{ content: VideojuegoModel[] }>(`${this.apiUrl}/listaractivos`)
       .pipe(map(response => response.content));
   }
 
@@ -33,10 +33,15 @@ export class VideojuegoService {
     pagina: number,
     tamano: number,
     ordenarPor: string,
-    direccion: string
+    direccion: string,
+    incluirInactivos = false
   ): Observable<PageResponse<VideojuegoModel>> {
+    const endpoint = incluirInactivos
+      ? 'administracion/obtenertodos'
+      : 'listaractivos';
+
     return this.http.get<PageResponse<VideojuegoModel>>(
-      `${this.apiUrl}/listar?pagina=${pagina}&tamano=${tamano}&ordenarPor=${ordenarPor}&direccion=${direccion}`
+      `${this.apiUrl}/${endpoint}?pagina=${pagina}&tamano=${tamano}&ordenarPor=${ordenarPor}&direccion=${direccion}`
     );
   }
 
@@ -90,6 +95,12 @@ export class VideojuegoService {
 
   update(id: string | number, v: VideojuegoModel): Observable<VideojuegoModel> {
     return this.http.put<VideojuegoModel>(`${this.apiUrl}/${id}`, v);
+  }
+
+  darDeAlta(id: number): Observable<HttpResponse<VideojuegoModel>> {
+    return this.http.patch<VideojuegoModel>(`${this.apiUrl}/${id}/alta`, null, {
+      observe: 'response'
+    });
   }
 
   delete(id: string | number): Observable<void> {

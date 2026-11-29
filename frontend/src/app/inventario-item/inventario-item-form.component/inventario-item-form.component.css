@@ -107,3 +107,41 @@ button.cancel:hover {
   border: 1px solid #ff6b6b;
   outline: none;
 }
+
+.edit-form,
+.edit-section input {
+  box-sizing: border-box;
+}
+
+.edit-section + .edit-section {
+  border-top: 1px solid #2d3945;
+  padding-top: 18px;
+}
+
+.edit-section h3 {
+  margin: 0;
+}
+
+.item-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  overflow-wrap: anywhere;
+}
+
+.item-datos dt {
+  color: #aeb8c8;
+  font-size: 0.9rem;
+}
+
+.item-datos dd {
+  margin: 4px 0 0;
+}
+
+.section-action {
+  margin-top: 12px;
+}
+
+.success {
+  color: #8fdbab;
+}

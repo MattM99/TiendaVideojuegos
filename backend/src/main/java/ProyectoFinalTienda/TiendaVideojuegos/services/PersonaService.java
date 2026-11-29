@@ -14,16 +14,18 @@ import ProyectoFinalTienda.TiendaVideojuegos.repositories.CuentaRepository;
 import ProyectoFinalTienda.TiendaVideojuegos.repositories.PersonaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
 @Service
 public class PersonaService {
+
+    private static final String DNI_FOUNDER = "0000000";
 
     @Autowired
     private PersonaRepository personaRepository;
@@ -52,12 +54,27 @@ public class PersonaService {
         );
     }
 
-    public Page<PersonaResponse> listarTodos(Pageable paginacion)
+    public Page<PersonaResponse> obtenerTodos(Pageable paginacion)
     {
         return personaRepository.findAll(paginacion)
                 .map(personaMapper::convertirEntidadADTO);
     }
-    
+
+    public Page<PersonaResponse> obtenerTodos(Pageable paginacion, boolean excluirFounder, String busqueda) {
+        String termino = busqueda == null || busqueda.isBlank() ? null : busqueda.strip();
+        if (!excluirFounder && termino == null) {
+            return obtenerTodos(paginacion);
+        }
+
+        Sort orden = paginacion.getSort();
+        if (orden.getOrderFor("personaId") == null) {
+            orden = orden.and(Sort.by("personaId"));
+        }
+        Pageable pagina = PageRequest.of(paginacion.getPageNumber(), paginacion.getPageSize(), orden);
+        return personaRepository.buscarListado(excluirFounder ? DNI_FOUNDER : null, termino, pagina)
+                .map(personaMapper::convertirEntidadADTO);
+    }
+
     public Page<PersonaResponse> buscarPorNombre(String nombre, Pageable paginacion) {
         Page<PersonaEntity> personas = personaRepository.findByNombre(nombre, paginacion);
         if (personas.isEmpty()) {
@@ -147,6 +164,12 @@ public class PersonaService {
         PersonaEntity persona = personaRepository.findByDni(dni)
                 .orElseThrow(() -> new UsuarioNoEncontradoException("Usuario no encontrado con DNI: " + dni));
 
+        if (!persona.isActivo()) {
+            throw new BusinessException(
+                    "La persona ya se encuentra dada de baja."
+            );
+        }
+
         CuentaEntity cuenta = persona.getCuenta();
         if (cuenta != null) {
             if (cuenta.getRol() == Roles.FOUNDER) {
@@ -155,7 +178,8 @@ public class PersonaService {
             throw new BusinessException("La persona tiene una cuenta asociada. Dala de baja en lugar de eliminarla.");
         }
 
-        personaRepository.delete(persona);
+        persona.setActivo(false);
+        personaRepository.save(persona);
     }
 
 }

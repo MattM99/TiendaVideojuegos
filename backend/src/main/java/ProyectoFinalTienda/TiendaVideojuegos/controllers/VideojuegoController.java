@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -48,9 +49,16 @@ public class VideojuegoController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Listar todos los videojuegos", description = "Devuelve una lista de todos los videojuegos registrados")
-    @GetMapping("/listar")
-    public ResponseEntity<Page<VideojuegoResponse>> listarTodos(
+    @Operation(summary = "Dar de alta un videojuego", description = "Reactiva un videojuego dado de baja")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PatchMapping("/{id}/alta")
+    public ResponseEntity<VideojuegoResponse> darDeAlta(@PathVariable int id) {
+        return ResponseEntity.ok(videojuegoService.darDeAlta(id));
+    }
+
+    @Operation(summary = "Listar videojuegos activos", description = "Devuelve únicamente videojuegos activos")
+    @GetMapping("/listaractivos")
+    public ResponseEntity<Page<VideojuegoResponse>> listarActivos(
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "10") int tamano,
             @RequestParam(defaultValue = "titulo") String ordenarPor,
@@ -64,7 +72,30 @@ public class VideojuegoController {
 
 
         return ResponseEntity.ok(
-                videojuegoService.listarTodos(paginacion)
+                videojuegoService.listarActivos(paginacion)
+        );
+    }
+
+    @Operation(
+            summary = "Listar todos los videojuegos para administración",
+            description = "Devuelve videojuegos activos e inactivos"
+    )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @GetMapping("/administracion/obtenertodos")
+    public ResponseEntity<Page<VideojuegoResponse>> obtenerTodos(
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "10") int tamano,
+            @RequestParam(defaultValue = "titulo") String ordenarPor,
+            @RequestParam(defaultValue = "asc") String direccion
+    ) {
+        Sort sort = direccion.equalsIgnoreCase("desc")
+                ? Sort.by(ordenarPor).descending()
+                : Sort.by(ordenarPor).ascending();
+
+        Pageable paginacion = PageRequest.of(pagina, tamano, sort);
+
+        return ResponseEntity.ok(
+                videojuegoService.obtenerTodos(paginacion)
         );
     }
 

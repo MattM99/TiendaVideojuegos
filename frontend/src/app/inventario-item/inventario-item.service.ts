@@ -25,7 +25,7 @@ export class InventarioItemService {
 
   getAll(): Observable<InventarioItemModel[]> {
     return this.http
-      .get<{ content: InventarioItemModel[] }>(`${this.apiUrl}/listar`)
+      .get<{ content: InventarioItemModel[] }>(`${this.apiUrl}/listaractivos`)
       .pipe(map(response => response.content));
   }
 
@@ -33,10 +33,15 @@ export class InventarioItemService {
     pagina: number,
     tamano: number,
     ordenarPor: string,
-    direccion: string
+    direccion: string,
+    incluirInactivos = false
   ): Observable<PageResponse<InventarioItemModel>> {
+    const endpoint = incluirInactivos
+      ? 'administracion/obtenertodos'
+      : 'listaractivos';
+
     return this.http.get<PageResponse<InventarioItemModel>>(
-      `${this.apiUrl}/listar?pagina=${pagina}&tamano=${tamano}&ordenarPor=${ordenarPor}&direccion=${direccion}`
+      `${this.apiUrl}/${endpoint}?pagina=${pagina}&tamano=${tamano}&ordenarPor=${ordenarPor}&direccion=${direccion}`
     );
   }
 
@@ -113,8 +118,8 @@ export class InventarioItemService {
     return this.http.post<InventarioItemModel>(`${this.apiUrl}/crear`, item);
   }
 
-  update(id: string | number, item: InventarioItemModel): Observable<InventarioItemModel> {
-    return this.http.put<InventarioItemModel>(`${this.apiUrl}/${id}`, item);
+  update(id: string | number, precioDiario: number): Observable<InventarioItemModel> {
+    return this.http.put<InventarioItemModel>(`${this.apiUrl}/${id}`, { precioDiario });
   }
 
   patch(id: string | number, item: Partial<InventarioItemModel>): Observable<InventarioItemModel> {

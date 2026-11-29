@@ -5,6 +5,7 @@ import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.TopGenerosResponse;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.TopJuegosResponse;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.TopPlataformasResponse;
 import ProyectoFinalTienda.TiendaVideojuegos.model.entities.AlquilerEntity;
+import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoAlquiler;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -30,6 +31,7 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     SELECT COUNT(a)
     FROM AlquilerEntity a
     WHERE a.estadoAlquiler = 'EN_CURSO'
+      AND a.activo = true
 """)
     Long contarActivos();
 
@@ -37,31 +39,41 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     SELECT COUNT(a)
     FROM AlquilerEntity a
     WHERE a.fechaFin = :fecha
+    AND a.estadoAlquiler = :estado
+      AND a.activo = true
 """)
-    Long contarFinalizanPronto(LocalDate fecha);
+    Long contarFinalizanPronto(
+            @Param("fecha") LocalDate fecha,
+            @Param("estado") EstadoAlquiler estado
+    );
 
     @Query("""
     SELECT COUNT(a)
     FROM AlquilerEntity a
-    WHERE a.fechaInicio BETWEEN :inicioMes AND :finMes
+    WHERE a.fechaInicio >= :inicioMes
+      AND a.fechaInicio < :finMes
 """)
-    Long contarAlquileresMes( @Param("inicioMes") LocalDate inicioMes,
-                              @Param("finMes") LocalDate finMes);
-
-    @Query("""
-    SELECT COALESCE(SUM(p.montoFinal),0)
-    FROM PagoEntity p
-    WHERE p.alquiler.fechaInicio BETWEEN :inicio AND :fin
-""")
-    BigDecimal ingresosMes(
-            @Param("inicio") LocalDate inicio,
-            @Param("fin") LocalDate fin
+    Long contarAlquileresMes(
+            @Param("inicioMes") LocalDate inicioMes,
+            @Param("finMes") LocalDate finMes
     );
 
     @Query("""
-    SELECT COALESCE(SUM(p.monto),0)
-    FROM PenalizacionEntity p
-    WHERE p.fechaCreacion BETWEEN :inicio AND :fin
+    SELECT COALESCE(SUM(p.montoFinal), 0)
+    FROM PagoEntity p
+    WHERE p.fechaCreacion >= :inicio
+      AND p.fechaCreacion < :fin
+""")
+    BigDecimal ingresosMes(
+            @Param("inicio") LocalDateTime inicio,
+            @Param("fin") LocalDateTime fin
+    );
+
+    @Query("""
+    SELECT COALESCE(SUM(p.penalizacionTotal), 0)
+    FROM PagoEntity p
+    WHERE p.fechaCreacion >= :inicio
+      AND p.fechaCreacion < :fin
 """)
     BigDecimal totalPenalizaciones(
             @Param("inicio") LocalDateTime inicio,
@@ -69,14 +81,20 @@ public interface ReportesRepository extends JpaRepository<AlquilerEntity, Intege
     );
 
     @Query("""
-SELECT COALESCE(AVG(p.montoFinal),0)
-FROM PagoEntity p
-WHERE p.fechaCreacion BETWEEN :inicio AND :fin
+    SELECT SUM(p.montoFinal) AS sumaMontos, COUNT(p) AS cantidadPagos
+    FROM PagoEntity p
+    WHERE p.fechaCreacion >= :inicio
+      AND p.fechaCreacion < :fin
 """)
-    BigDecimal promedioIngresoPorAlquiler(
+    TotalesPagosMes obtenerTotalesPagosMes(
             @Param("inicio") LocalDateTime inicio,
             @Param("fin") LocalDateTime fin
     );
+
+    interface TotalesPagosMes {
+        BigDecimal getSumaMontos();
+        long getCantidadPagos();
+    }
 
     @Query("""
 SELECT 
@@ -86,7 +104,7 @@ FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 JOIN i.videojuego v
 GROUP BY v.titulo
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, v.titulo ASC
 """)
     List<TopJuegosResponse> obtenerTopJuegos(Pageable pageable);
 
@@ -99,7 +117,7 @@ FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 JOIN i.videojuego v
 GROUP BY v.genero
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, v.genero ASC
 """)
     List<TopGenerosResponse> obtenerTopGeneros(Pageable pageable);
 
@@ -110,7 +128,7 @@ SELECT
 FROM DetalleAlquilerEntity d
 JOIN d.inventarioItem i
 GROUP BY i.plataforma
-ORDER BY SUM(d.cantidad) DESC
+ORDER BY SUM(d.cantidad) DESC, i.plataforma ASC
 """)
     List<TopPlataformasResponse> obtenerTopPlataformas(Pageable pageable);
 
@@ -124,7 +142,7 @@ SELECT
 FROM AlquilerEntity a
 JOIN a.persona p
 GROUP BY p.id, p.dni, p.nombre, p.apellido
-ORDER BY COUNT(a.alquilerId) DESC
+ORDER BY COUNT(a.alquilerId) DESC, p.id ASC
 """)
     List<TopClientesResponse> obtenerTopClientes(Pageable pageable);
 
@@ -133,6 +151,7 @@ ORDER BY COUNT(a.alquilerId) DESC
     FROM DetalleAlquilerEntity d
     JOIN d.alquiler a
     WHERE a.estadoAlquiler = 'EN_CURSO'
+      AND a.activo = true
 """)
     Long contarVideojuegosAlquilados();
 

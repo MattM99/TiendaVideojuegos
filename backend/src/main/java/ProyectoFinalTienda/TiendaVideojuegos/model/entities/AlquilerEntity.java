@@ -23,6 +23,9 @@ import java.util.List;
 
 
 public class AlquilerEntity {
+
+    private static final BigDecimal FACTOR_RECARGO_ATRASO = new BigDecimal("1.40");
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(
@@ -72,7 +75,6 @@ public class AlquilerEntity {
             nullable = false
     )
     @NotNull(message = "La fecha limite no puede ser nula")
-    @Future(message = "La fecha limite debe estar en el futuro")
     private LocalDate fechaFin; // fecha en la que DEBERIA devolver el juego
 
     @Column(
@@ -85,8 +87,13 @@ public class AlquilerEntity {
             nullable = false
     )
     @NotNull(message = "El estado del alquiler no puede ser nulo")
-    @Enumerated(EnumType.STRING) // EN_CURSO, FINALIZADO, ATRASADO
+    @Enumerated(EnumType.STRING) // EN_CURSO, FINALIZADO
     private EstadoAlquiler estadoAlquiler;
+
+    // Baja lógica del alquiler
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean activo = true;
 
    @Column(
             name = "monto_diario_alquiler",
@@ -149,7 +156,7 @@ public class AlquilerEntity {
 
         BigDecimal monto = montoDiarioAlquiler
                 .multiply(BigDecimal.valueOf(diasAtraso))
-                .multiply(BigDecimal.valueOf(1.40))
+                .multiply(FACTOR_RECARGO_ATRASO)
                 .setScale(2, RoundingMode.HALF_UP);
 
         PenalizacionEntity penalizacion = PenalizacionEntity.builder()
