@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { CuentaService } from '../cuenta.service';
 import { CuentaModel } from '../cuenta.model';
 import { AuthService } from '../../auth/auth-service/auth';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-cuenta-detalle',
@@ -63,7 +64,7 @@ export class CuentaDetalle implements OnInit {
 
       error: (err) => {
 
-        alert(err.error);
+        alert(obtenerMensajeError(err, 'No se pudo cambiar el rol de la cuenta.'));
 
         console.error(err);
 
@@ -133,7 +134,7 @@ export class CuentaDetalle implements OnInit {
 
       error: (err) => {
 
-        alert(err.error);
+        alert(obtenerMensajeError(err, 'No se pudo dar de baja la cuenta.'));
 
         console.error(err);
 

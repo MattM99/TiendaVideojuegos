@@ -1,22 +1,40 @@
 <h2>Alquileres</h2>
 
+@if (errorMessage()) {
+  <div class="error-message" role="alert">
+    {{ errorMessage() }}
+  </div>
+}
+
 <div class="controls">
 
   <input
     type="text"
     placeholder="Buscar una persona..."
     [value]="busqueda()"
-    (input)="busqueda.set($any($event.target).value)"
+    [disabled]="mostrarBajas()"
+    (input)="changeBusqueda($event)"
   />
 
   <label>
   <input
     type="checkbox"
     [checked]="mostrarFinalizados()"
-    (change)="mostrarFinalizados.set($any($event.target).checked)"
+    (change)="changeMostrarFinalizados($event)"
   />
   Mostrar alquileres finalizados
 </label>
+
+  @if (usuario()?.rol === 'FOUNDER' || usuario()?.rol === 'ADMINISTRADOR') {
+  <label>
+    <input
+      type="checkbox"
+      [checked]="mostrarBajas()"
+      (change)="changeMostrarBajas($event)"
+    />
+    Mostrar alquileres dados de baja
+  </label>
+  }
 
   <select (change)="changeSize($event)">
     <option [selected]="size() === 5" value="5">5</option>
@@ -34,10 +52,12 @@
 </div>
 
 
+<div class="tabla-alquileres" tabindex="0" role="region" aria-label="Listado de alquileres">
   <table>
     <thead>
       <tr>
         <th>Cliente</th>
+        <th>Videojuegos</th>
         <th>Fecha inicio</th>
         <th>Fecha fin</th>
         <th>Fecha devolución</th>
@@ -48,32 +68,69 @@
     </thead>
 
     <tbody>
-       @if (alquileresFiltrados().length === 0) {
+       @if (cargando()) {
     <tr>
-      <td colspan="7" class="sin-resultados">
+      <td colspan="8" class="sin-resultados">Cargando alquileres...</td>
+    </tr>
+  } @else if (alquileres().length === 0) {
+    <tr>
+      <td colspan="8" class="sin-resultados">
         No se encontraron resultados.
       </td>
     </tr>
   } @else {
-      @for (a of alquileresFiltrados(); track a.alquilerId) {
+      @for (a of alquileres(); track a.alquilerId) {
         <tr>
           <td>{{ getNombrePersona(a) }}</td>
-          <td>{{ a.fechaInicio }}</td>
-          <td>{{ a.fechaFin }}</td>
-          <td>{{ a.fechaDevolucion || '-' }}</td>
-          <td>{{ a.estadoAlquiler }}</td>
+          <td class="videojuegos-celda">
+            @if (a.carrito.length > 0) {
+              <ul class="videojuegos-lista" role="list">
+                @for (detalle of a.carrito; track detalle.detalleAlquilerId) {
+                  <li>
+                    {{ detalle.inventario.videojuego?.titulo ?? 'Videojuego sin título' }} — {{ detalle.inventario.plataforma }}
+                    @if (detalle.cantidad > 1) {
+                      <span>&ngsp;({{ detalle.cantidad }} unidades)</span>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              —
+            }
+          </td>
+          <td class="fecha-alquiler">{{ a.fechaInicio }}</td>
+          <td class="fecha-alquiler">{{ a.fechaFin }}</td>
+          <td class="fecha-alquiler">{{ a.fechaDevolucion || '-' }}</td>
+          <td>
+            {{ a.estadoAlquiler }}
+            @if (a.activo === false) {
+              <span class="inactive-label">Dado de baja</span>
+            }
+          </td>
           <td>{{ a.montoDiarioAlquiler }}</td>
 
           <td>
-            <button (click)="editar(a.alquilerId)">Editar</button>
-            <button (click)="cerrar(a.alquilerId)">Cerrar</button>
+            @if (a.activo !== false && a.estadoAlquiler === 'EN_CURSO') {
+              <div class="acciones-alquiler">
+                <button (click)="editar(a.alquilerId)">Editar</button>
+                <button (click)="cerrar(a.alquilerId)">Cerrar</button>
+              </div>
+            } @else if (
+              a.activo !== false &&
+              a.estadoAlquiler === 'FINALIZADO' &&
+              (usuario()?.rol === 'FOUNDER' || usuario()?.rol === 'ADMINISTRADOR')
+            ) {
+              <button (click)="darDeBaja(a.alquilerId)">Dar de baja</button>
+            }
           </td>
         </tr>
       }
     }
     </tbody>
   </table>
+</div>
 
+@if (!cargando() && totalPages() > 0) {
 <div class="pagination">
 
   <button (click)="previousPage()" [disabled]="page() === 0">
@@ -81,7 +138,7 @@
   </button>
 
   <span>
-    Página {{ page() + 1 }} de {{ totalPages() }}
+    Página {{ page() + 1 }} de {{ totalPages() }} · Total: {{ totalElements() }}
   </span>
 
   <button (click)="nextPage()" [disabled]="page() >= totalPages() - 1">
@@ -89,3 +146,4 @@
   </button>
 
 </div>
+}

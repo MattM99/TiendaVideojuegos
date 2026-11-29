@@ -1,6 +1,7 @@
 package ProyectoFinalTienda.TiendaVideojuegos.controllers;
 
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemCreateOrReplaceRequest;
+import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemEdicionRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemUpdateRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.ReservaRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.InventarioItemResponse;
@@ -46,9 +47,9 @@ public class InventarioItemController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Listar todos los inventarios", description = "Devuelve una lista de todos los inventarios")
-    @GetMapping("/listar")
-    public ResponseEntity<Page<InventarioItemResponse>> listarTodos(
+    @Operation(summary = "Listar inventarios activos", description = "Devuelve únicamente inventarios activos")
+    @GetMapping("/listaractivos")
+    public ResponseEntity<Page<InventarioItemResponse>> listarActivos(
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "10") int tamano,
             @RequestParam(defaultValue = "inventarioItemId") String ordenarPor,
@@ -62,7 +63,30 @@ public class InventarioItemController {
 
 
         return ResponseEntity.ok(
-                inventarioItemService.listarTodos(paginacion)
+                inventarioItemService.listarActivos(paginacion)
+        );
+    }
+
+    @Operation(
+            summary = "Obtener todos los inventarios para administración",
+            description = "Devuelve inventarios activos e inactivos"
+    )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @GetMapping("/administracion/obtenertodos")
+    public ResponseEntity<Page<InventarioItemResponse>> obtenerTodos(
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "10") int tamano,
+            @RequestParam(defaultValue = "inventarioItemId") String ordenarPor,
+            @RequestParam(defaultValue = "asc") String direccion
+    ) {
+        Sort sort = direccion.equalsIgnoreCase("desc")
+                ? Sort.by(ordenarPor).descending()
+                : Sort.by(ordenarPor).ascending();
+
+        Pageable paginacion = PageRequest.of(pagina, tamano, sort);
+
+        return ResponseEntity.ok(
+                inventarioItemService.obtenerTodos(paginacion)
         );
     }
 
@@ -157,16 +181,17 @@ public class InventarioItemController {
         return ResponseEntity.ok(responses);
     }
 
-    @Operation(summary = "Actualizar inventario completo", description = "Actualiza todos los campos de un inventario por ID")
+    @Operation(summary = "Editar precio de inventario", description = "Actualiza el precio diario sin modificar el stock")
     @PutMapping("/{id}")
-    public ResponseEntity<InventarioItemResponse> actualizarInventarioCompleto(
+    public ResponseEntity<InventarioItemResponse> editarPrecio(
             @PathVariable int id,
-            @Valid @RequestBody InventarioItemCreateOrReplaceRequest request) {
-        InventarioItemResponse response = inventarioItemService.actualizarCompleto(id, request);
+            @Valid @RequestBody InventarioItemEdicionRequest request) {
+        InventarioItemResponse response = inventarioItemService.editarPrecio(id, request);
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Actualizar inventario por campo", description = "Actualiza un campo específico de un inventario por ID")
+    @Operation(summary = "Actualizar inventario por campo",
+            description = "Actualiza el precio o ajusta explícitamente el stock respetando las unidades comprometidas")
     @PatchMapping("/{id}")
     public ResponseEntity<InventarioItemResponse> actualizarInventarioPorCampo(
             @PathVariable int id,
@@ -186,7 +211,7 @@ public class InventarioItemController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Dar de baja inventario", description = "Da de baja un inventario (stock en 0)")
+    @Operation(summary = "Dar de baja inventario", description = "Realiza la baja lógica de un inventario, estableciendo activo=false sin eliminarlo ni modificar su stock.")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PatchMapping("/{id}/baja")
     public ResponseEntity<InventarioItemResponse> darDeBaja(@PathVariable int id) {
