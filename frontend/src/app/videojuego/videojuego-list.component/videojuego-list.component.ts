@@ -239,7 +239,7 @@ export class VideojuegoListComponent implements OnInit {
 
     this.service.delete(id).subscribe({
       next: () => this.loadVideojuegos(),
-      error: () => alert('Error al eliminar el videojuego')
+      error: err => alert(obtenerMensajeError(err, 'Error al eliminar el videojuego'))
     });
   }
 }
