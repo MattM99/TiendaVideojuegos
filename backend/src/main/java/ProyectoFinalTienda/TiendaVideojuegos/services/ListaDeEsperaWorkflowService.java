@@ -69,7 +69,7 @@ public class ListaDeEsperaWorkflowService {
         Notificador notificador = NotificadorFactory.obtenerNotificadorPara(r.getPersona());
         notificador.notificar(
                 r.getPersona(),
-                item.getVideojuego().getTitulo() + "está disponible. Tienes 24 hs para retirarlo."
+                item.getVideojuego().getTitulo() + " está disponible. Tienes 24 hs para retirarlo."
         );
 
         item.reservarCopiaPara(r);

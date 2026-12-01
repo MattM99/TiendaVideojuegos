@@ -77,12 +77,19 @@ public class ReservaEntity {
                 .isBefore(fechaActual);
     }
 
-    public void cancelarReserva() {
-        if (getEstadoReserva() == EstadoReserva.PENDIENTE || getEstadoReserva() == EstadoReserva.NOTIFICADA) {
+    public EstadoReserva cancelarReserva() {
+        EstadoReserva estadoAnterior = getEstadoReserva();
+
+        if (estadoAnterior == EstadoReserva.PENDIENTE ||
+                estadoAnterior == EstadoReserva.NOTIFICADA) {
+
             setEstadoReserva(EstadoReserva.CANCELADA);
-            // if estado es notificada, avisar a la persona.
+            return estadoAnterior;
+
         } else {
-            throw new IllegalStateException("Solo se pueden cancelar reservas pendientes o notificadas.");
+            throw new IllegalStateException(
+                    "Solo se pueden cancelar reservas pendientes o notificadas."
+            );
         }
     }
 
