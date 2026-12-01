@@ -160,6 +160,12 @@ public class InventarioItemEntity {
         return estadoAnterior;
     }
 
+    public Optional<ReservaEntity> obtenerReservaPorId(int reservaId) {
+        return listaDeEspera.stream()
+                .filter(r -> r.getReservaId() == reservaId)
+                .findFirst();
+    }
+
     public Optional<ReservaEntity> obtenerSiguienteReservaPendiente() {
         return this.listaDeEspera.stream()
                 .filter(r -> r.getEstadoReserva() == EstadoReserva.PENDIENTE)
