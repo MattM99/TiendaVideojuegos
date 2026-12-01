@@ -28,14 +28,18 @@ public class ReportesService {
         LocalDateTime inicioMesDateTime = inicioMes.atStartOfDay();
         LocalDateTime finMesDateTime = inicioMes.plusMonths(1).atStartOfDay();
 
+        var totalesPagos = reportesRepository.obtenerTotalesPagosMes(inicioMesDateTime, finMesDateTime);
+        long cantidadPagos = totalesPagos.getCantidadPagos();
+
         return DashboardResponse.builder()
                 .totalAlquileres(reportesRepository.contarTotalAlquileres())
                 .alquileresActivos(reportesRepository.contarActivos())
                 .alquileresFinalizanManiana(reportesRepository.contarFinalizanPronto(hoy.plusDays(1), EstadoAlquiler.EN_CURSO))
                 .alquileresMesActual(reportesRepository.contarAlquileresMes(inicioMes, finMes))
+                .cantidadPagosMes(cantidadPagos)
                 .ingresosMes(reportesRepository.ingresosMes(inicioMesDateTime, finMesDateTime))
                 .ingresosPenalizacionesMes(reportesRepository.totalPenalizaciones(inicioMesDateTime, finMesDateTime))
-                .promedioPorAlquiler(calcularPromedioPorAlquiler(inicioMesDateTime, finMesDateTime))
+                .promedioPorAlquiler(calcularPromedioPorAlquiler(totalesPagos.getSumaMontos(), cantidadPagos))
                 .videojuegosAlquilados(reportesRepository.contarVideojuegosAlquilados())
                 .juegosMasAlquilados(obtenerTopJuegos())
                 .generosMasAlquilados(obtenerTopGeneros())
@@ -43,14 +47,13 @@ public class ReportesService {
                 .clientesFrecuentes(obtenerTopClientes())
                 .build();
     }
-    private BigDecimal calcularPromedioPorAlquiler(LocalDateTime inicio, LocalDateTime fin) {
-        var totales = reportesRepository.obtenerTotalesPagosMes(inicio, fin);
-        long cantidadPagos = totales.getCantidadPagos();
+
+    private BigDecimal calcularPromedioPorAlquiler(BigDecimal sumaMontos, long cantidadPagos) {
         if (cantidadPagos == 0) {
             return BigDecimal.ZERO;
         }
 
-        return totales.getSumaMontos().divide(BigDecimal.valueOf(cantidadPagos), 2, RoundingMode.HALF_UP);
+        return sumaMontos.divide(BigDecimal.valueOf(cantidadPagos), 2, RoundingMode.HALF_UP);
     }
 
     public List<TopJuegosResponse> obtenerTopJuegos() {

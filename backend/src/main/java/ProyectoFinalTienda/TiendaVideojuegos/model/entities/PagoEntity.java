@@ -1,4 +1,5 @@
 package ProyectoFinalTienda.TiendaVideojuegos.model.entities;
+import ProyectoFinalTienda.TiendaVideojuegos.exception.BusinessException;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.MetodoPago;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMax;
@@ -57,7 +58,7 @@ public class PagoEntity {
     private BigDecimal penalizacionTotal; /// Pendiente: metodo de calcular penalizacion total
 
     @NotNull
-    @DecimalMin("0.01")
+    @DecimalMin("0.00")
     @Digits(integer = 10, fraction = 2)
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal montoFinal;
@@ -87,10 +88,13 @@ public class PagoEntity {
                 .map(PenalizacionEntity::getMonto)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal total = precioBase
-                .subtract(descuentoAplicado)
-                .add(penalizacionTotal)
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal totalExacto = precioBase.subtract(descuentoAplicado).add(penalizacionTotal);
+        BigDecimal total = totalExacto.setScale(2, RoundingMode.HALF_UP);
+
+        // También rechaza los importes negativos que redondearían a cero.
+        if (totalExacto.signum() < 0) {
+            throw new BusinessException("El importe final del alquiler no puede ser negativo.");
+        }
 
         PagoEntity pago = new PagoEntity(
                 alquiler,

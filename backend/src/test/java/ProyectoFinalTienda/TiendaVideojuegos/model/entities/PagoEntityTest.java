@@ -1,14 +1,22 @@
 package ProyectoFinalTienda.TiendaVideojuegos.model.entities;
 
+import ProyectoFinalTienda.TiendaVideojuegos.exception.BusinessException;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.MetodoPago;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PagoEntityTest {
 
@@ -97,6 +105,59 @@ class PagoEntityTest {
                 new BigDecimal("200"),
                 new BigDecimal("1100.00")
         );
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0.50, 0, 500.00",
+            "1.00, 0, 0.00",
+            "1.00, 200, 200.00"
+    })
+    void calculaElTotalConDescuentosHastaElCienPorCiento(
+            String descuento, String penalizacion, String total
+    ) {
+        AlquilerEntity alquiler = crearAlquilerConCostoFijoMil();
+        if (new BigDecimal(penalizacion).signum() > 0) {
+            agregarPenalizacion(alquiler, "Penalización de prueba", penalizacion);
+        }
+
+        PagoEntity pago = PagoEntity.crear(alquiler, MetodoPago.TRANSFERENCIA, new BigDecimal(descuento));
+
+        verificarPago(pago, alquiler, MetodoPago.TRANSFERENCIA, new BigDecimal(descuento),
+                new BigDecimal(penalizacion), new BigDecimal(total));
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            assertTrue(factory.getValidator().validate(pago).isEmpty());
+        }
+    }
+
+    @Test
+    void permiteUnImportePositivoQueRedondeaACero() {
+        AlquilerEntity alquiler = crearAlquilerDeUnDia("0.49");
+
+        PagoEntity pago = PagoEntity.crear(alquiler, MetodoPago.EFECTIVO, new BigDecimal("0.99"));
+
+        assertEquals(new BigDecimal("0.00"), pago.getMontoFinal());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.01", "1.001"})
+    void rechazaUnImporteNegativoInclusoSiRedondeariaACero(String descuento) {
+        AlquilerEntity alquiler = crearAlquilerDeUnDia("1.00");
+
+        var exception = assertThrows(BusinessException.class,
+                () -> PagoEntity.crear(alquiler, MetodoPago.EFECTIVO, new BigDecimal(descuento)));
+
+        assertEquals("El importe final del alquiler no puede ser negativo.", exception.getMessage());
+        assertNull(alquiler.getPago());
+    }
+
+    private AlquilerEntity crearAlquilerDeUnDia(String montoDiario) {
+        LocalDate fecha = LocalDate.of(2026, 11, 20);
+        return AlquilerEntity.builder()
+                .fechaInicio(fecha)
+                .fechaFin(fecha)
+                .montoDiarioAlquiler(new BigDecimal(montoDiario))
+                .build();
     }
 
     private AlquilerEntity crearAlquilerConCostoFijoMil() {

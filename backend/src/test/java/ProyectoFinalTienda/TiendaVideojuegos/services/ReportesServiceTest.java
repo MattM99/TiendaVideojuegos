@@ -45,7 +45,34 @@ class ReportesServiceTest {
         when(reportesRepository.obtenerTotalesPagosMes(INICIO_MES, FIN_MES))
                 .thenReturn(new ResultadoPagos(null, 0));
 
-        assertEquals(BigDecimal.ZERO, obtenerDashboardEl(HOY).getPromedioPorAlquiler());
+        DashboardResponse dashboard = obtenerDashboardEl(HOY);
+
+        assertEquals(0L, dashboard.getCantidadPagosMes());
+        assertEquals(BigDecimal.ZERO, dashboard.getPromedioPorAlquiler());
+    }
+
+    @Test
+    void cuentaPagosGratuitosAunqueElPromedioSeaCero() {
+        simularTotalesDePagos(INICIO_MES, FIN_MES,
+                crearPago(INICIO_MES, "100.00", "1.00", "0", true),
+                crearPago(INICIO_MES.plusDays(1), "200.00", "1.00", "0", false));
+
+        DashboardResponse dashboard = obtenerDashboardEl(HOY);
+
+        assertEquals(2L, dashboard.getCantidadPagosMes());
+        assertEquals(new BigDecimal("0.00"), dashboard.getPromedioPorAlquiler());
+    }
+
+    @Test
+    void incluyePagosGratuitosEnElPromedioConPagosPositivos() {
+        simularTotalesDePagos(INICIO_MES, FIN_MES,
+                crearPago(INICIO_MES, "100.00", "1.00", "0", true),
+                crearPago(INICIO_MES.plusDays(1), "100.00", "0", "0", true));
+
+        DashboardResponse dashboard = obtenerDashboardEl(HOY);
+
+        assertEquals(2L, dashboard.getCantidadPagosMes());
+        assertEquals(new BigDecimal("50.00"), dashboard.getPromedioPorAlquiler());
     }
 
     @Test

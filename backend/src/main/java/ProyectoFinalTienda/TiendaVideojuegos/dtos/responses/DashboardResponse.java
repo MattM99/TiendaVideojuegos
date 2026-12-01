@@ -18,6 +18,7 @@ public class DashboardResponse {
     private Long alquileresFinalizanManiana;
     private Long alquileresMesActual;
 
+    private long cantidadPagosMes;
     private BigDecimal ingresosMes;
     private BigDecimal ingresosPenalizacionesMes;
     private BigDecimal promedioPorAlquiler;

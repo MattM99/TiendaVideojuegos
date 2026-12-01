@@ -9,6 +9,7 @@ export interface DashboardResponse {
   alquileresFinalizanManiana: number;
   alquileresMesActual: number;
 
+  cantidadPagosMes: number;
   ingresosMes: number;
   ingresosPenalizacionesMes: number;
   promedioPorAlquiler: number;

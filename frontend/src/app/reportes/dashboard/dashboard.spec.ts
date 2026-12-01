@@ -11,6 +11,7 @@ const SIN_DATOS: DashboardResponse = {
   alquileresActivos: 0,
   alquileresFinalizanManiana: 0,
   alquileresMesActual: 0,
+  cantidadPagosMes: 0,
   ingresosMes: 0,
   ingresosPenalizacionesMes: 0,
   promedioPorAlquiler: 0,
@@ -54,6 +55,7 @@ describe('Dashboard', () => {
 
     http.expectOne({ url: ENDPOINT, method: 'GET' }).flush({
       ...SIN_DATOS,
+      cantidadPagosMes: 15,
       ingresosMes: 187772.70,
       ingresosPenalizacionesMes: 200,
       promedioPorAlquiler: 12518.18,
@@ -85,12 +87,25 @@ describe('Dashboard', () => {
     }
   });
 
-  it('mantiene el promedio recibido si hay ingresos en la respuesta', () => {
-    http.expectOne(ENDPOINT).flush({ ...SIN_DATOS, ingresosMes: 50 });
+  it('muestra un promedio de $ 0,00 si hubo pagos gratuitos', () => {
+    http.expectOne(ENDPOINT).flush({ ...SIN_DATOS, cantidadPagosMes: 2 });
     fixture.detectChanges();
 
     expect(vista.querySelector('.empty-average')).toBeNull();
     expect(texto('.money:nth-child(7) h2')).toBe('$ 0,00');
+  });
+
+  it('muestra el promedio recibido cuando hay pagos gratuitos y positivos', () => {
+    http.expectOne(ENDPOINT).flush({
+      ...SIN_DATOS,
+      cantidadPagosMes: 2,
+      ingresosMes: 100,
+      promedioPorAlquiler: 50,
+    });
+    fixture.detectChanges();
+
+    expect(vista.querySelector('.empty-average')).toBeNull();
+    expect(texto('.money:nth-child(7) h2')).toBe('$ 50,00');
   });
 
   it('omite los datos previos tras un error y permite reintentar', () => {

@@ -42,8 +42,7 @@
 
       <div class="stat-card money">
         <div class="stat-heading"><span>Promedio Cobrado del Mes</span></div>
-        <!-- El monto final de un pago registrado es de al menos $ 0,01. -->
-        @if (datos.promedioPorAlquiler === 0 && datos.ingresosMes === 0) {
+        @if (datos.cantidadPagosMes === 0) {
           <p class="empty-average">Sin pagos en el período</p>
         } @else {
           <h2>{{ moneda.format(datos.promedioPorAlquiler) }}</h2>
