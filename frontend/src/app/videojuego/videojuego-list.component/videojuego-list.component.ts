@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { VideojuegoService } from '../videojuego.service';
 import { VideojuegoModel } from '../videojuego.model';
 import { RouterModule } from '@angular/router';
-import { ErrorService } from '../../shared/error/error';
+import { finalize } from 'rxjs';
+import { AuthService } from '../../auth/auth-service/auth';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-videojuego-list.component',
@@ -14,7 +16,14 @@ import { ErrorService } from '../../shared/error/error';
 })
 export class VideojuegoListComponent implements OnInit {
   private service = inject(VideojuegoService);
-  private errorService = inject(ErrorService);
+  private auth = inject(AuthService);
+
+  usuario = computed(() => this.auth.currentUser());
+  puedeAdministrar = computed(() => {
+    const rol = this.usuario()?.rol;
+    return rol === 'FOUNDER' || rol === 'ADMINISTRADOR';
+  });
+  reactivando = signal(false);
 
   videojuegos = signal<VideojuegoModel[]>([]);
 
@@ -28,6 +37,7 @@ export class VideojuegoListComponent implements OnInit {
 
   busqueda = signal('');
   tipoBusqueda = signal('titulo');
+  mostrarBajas = signal(false);
 
   sinResultados = signal(false);
 
@@ -56,7 +66,15 @@ export class VideojuegoListComponent implements OnInit {
 
     let request;
 
-    if (texto !== '') {
+    if (this.mostrarBajas()) {
+      request = this.service.getPage(
+        this.page(),
+        this.size(),
+        this.sortBy(),
+        this.direction(),
+        true
+      );
+    } else if (texto !== '') {
       if (this.tipoBusqueda() === 'titulo') {
         request = this.service.buscarPorTitulo(
           texto,
@@ -178,6 +196,42 @@ export class VideojuegoListComponent implements OnInit {
     this.loadVideojuegos();
   }
 
+  changeMostrarBajas(event: Event) {
+    const value = (event.target as HTMLInputElement).checked;
+
+    this.mostrarBajas.set(value);
+    this.busqueda.set('');
+    this.page.set(0);
+
+    this.loadVideojuegos();
+  }
+
+  darDeAlta(videojuego: VideojuegoModel) {
+    const id = videojuego.videojuegoId;
+    if (!id || videojuego.activo !== false || !this.puedeAdministrar() || this.reactivando()) return;
+
+    if (!confirm(`¿Querés dar de alta «${videojuego.titulo}»?`)) return;
+
+    this.reactivando.set(true);
+    this.service.darDeAlta(id).pipe(
+      finalize(() => this.reactivando.set(false))
+    ).subscribe({
+      next: ({ status, body }) => {
+        if (status !== 200 || !body) {
+          alert('No se pudo confirmar el alta del videojuego.');
+          return;
+        }
+
+        this.videojuegos.update(videojuegos =>
+          videojuegos.map(v => v.videojuegoId === id ? body : v)
+        );
+        this.loadVideojuegos();
+        alert('El videojuego se dio de alta correctamente.');
+      },
+      error: err => alert(obtenerMensajeError(err, 'Error al dar de alta el videojuego.'))
+    });
+  }
+
   delete(id?: number) {
     if (!id) return;
 
@@ -185,7 +239,7 @@ export class VideojuegoListComponent implements OnInit {
 
     this.service.delete(id).subscribe({
       next: () => this.loadVideojuegos(),
-      error: err => this.errorService.mostrar(err)
+      error: () => alert('Error al eliminar el videojuego')
     });
   }
 }

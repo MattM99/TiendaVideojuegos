@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { VideojuegoService } from '../videojuego.service';
 import { FormsModule } from '@angular/forms';
 import { VideojuegoModel } from '../videojuego.model';
-import { ErrorService } from '../../shared/error/error';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-videojuego-form',
@@ -16,7 +16,6 @@ export class VideojuegoFormComponent {
   service = inject(VideojuegoService);
   route = inject(ActivatedRoute);
   router = inject(Router);
-  private errorService = inject(ErrorService);
 
   isEdit = false;
   id: string = '';
@@ -154,12 +153,18 @@ export class VideojuegoFormComponent {
   if (this.isEdit) {
     this.service.update(this.id, data).subscribe({
       next: () => this.router.navigate(['/videojuegos']),
-      error: err => this.errorService.mostrar(err)
+      error: (err) => {
+        console.error(err);
+        alert('Error al actualizar videojuego');
+      }
     });
   } else {
     this.service.create(data).subscribe({
       next: () => this.router.navigate(['/videojuegos']),
-      error: err => this.errorService.mostrar(err)
+      error: (err) => {
+        console.error(err);
+        alert(obtenerMensajeError(err, 'Error al crear videojuego'));
+      }
     });
   }
 }

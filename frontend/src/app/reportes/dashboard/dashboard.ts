@@ -1,46 +1,51 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { DashboardResponse } from '../dashboard.model';
 import { ReportesService } from '../reportes.service';
-import { ChangeDetectorRef } from '@angular/core';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
 export class Dashboard implements OnInit {
-   dashboard: DashboardResponse | null = null;
+  readonly dashboard = signal<DashboardResponse | null>(null);
+  readonly cargando = signal(false);
+  readonly errorMessage = signal('');
+  readonly moneda = new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
-  private reportesService = inject(ReportesService);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly reportesService = inject(ReportesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
     this.cargarDashboard();
   }
 
   cargarDashboard(): void {
-      console.log('1 - llamando service');
+    if (this.cargando()) return;
+
+    this.cargando.set(true);
+    this.dashboard.set(null);
+    this.errorMessage.set('');
 
     this.reportesService.obtenerDashboard()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.cargando.set(false)),
+      )
       .subscribe({
-        next: (data) => {
-                    console.log('2 - respuesta recibida:', data);
-
-                  this.dashboard = data;
-        console.log('3 - asignado dashboard:', this.dashboard);
-          this.cdr.detectChanges();
-
+        next: data => this.dashboard.set(data),
+        error: err => {
+          this.errorMessage.set(obtenerMensajeError(err, 'No se pudo cargar el dashboard de reportes.'));
         },
-        error: (err) => {
-          console.error('Error al cargar dashboard', err);
-        },
-         complete: () => {
-        console.log('4 - complete');
-      }
       });
   }
-
 }

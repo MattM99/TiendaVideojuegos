@@ -1,9 +1,10 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { MetodoPago } from '../../models/metodo-pago.model';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Alquiler } from '../alquiler';
 import { CerrarAlquilerRequest } from '../../models/cerrar-alquiler-request.model';
 import { ActivatedRoute, Router } from '@angular/router';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-cerrar-alquiler',
@@ -19,6 +20,9 @@ export class CerrarAlquiler implements OnInit {
   MetodoPago = MetodoPago;
   metodosPago = Object.values(MetodoPago);
   form!: FormGroup;
+  errorMessage = signal('');
+  cerrando = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
 
 
   constructor(
@@ -49,6 +53,10 @@ export class CerrarAlquiler implements OnInit {
       penalizaciones: this.fb.array([])
     });
 
+    this.form.valueChanges.subscribe(() => {
+      this.errorMessage.set('');
+    });
+
     this.alquilerService.obtenerAlquiler(this.alquilerId.toString())
   .subscribe({
 
@@ -69,7 +77,12 @@ export class CerrarAlquiler implements OnInit {
 
         console.error(err);
 
-        alert('No se pudo obtener la información del alquiler.');
+        alert(
+          obtenerMensajeError(
+            err,
+            'No se pudo obtener la información del alquiler.'
+          )
+        );
 
         this.router.navigate(['/alquileres']);
 
@@ -97,6 +110,9 @@ export class CerrarAlquiler implements OnInit {
   }
 
   cerrarAlquiler(): void {
+    if (this.cerrando()) return;
+
+    this.errorMessage.set('');
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -106,19 +122,25 @@ export class CerrarAlquiler implements OnInit {
     const formValue = this.form.value;
     const request: CerrarAlquilerRequest = { ...this.form.value, descuento: formValue.descuento / 100 };
 
+    this.cerrando.set(true);
     this.alquilerService
       .cerrarAlquiler(this.alquilerId, request)
       .subscribe({
 
-        next: response => {
+        next: () => {
+          if (this.destroyRef.destroyed) return;
+
           alert('Alquiler finalizado correctamente');
+          void this.router.navigate(['/alquileres']);
         },
 
         error: err => {
-
+          this.cerrando.set(false);
           console.error(err);
 
-          alert('Ocurrió un error al cerrar el alquiler');
+          this.errorMessage.set(
+            obtenerMensajeError(err, 'No se pudo cerrar el alquiler.')
+          );
         }
       });
   }

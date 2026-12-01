@@ -1,6 +1,7 @@
 package ProyectoFinalTienda.TiendaVideojuegos.services;
 
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemCreateOrReplaceRequest;
+import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemEdicionRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.InventarioItemUpdateRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.ReservaRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.VideojuegoResponse;
@@ -15,6 +16,7 @@ import ProyectoFinalTienda.TiendaVideojuegos.model.entities.InventarioItemEntity
 import ProyectoFinalTienda.TiendaVideojuegos.model.entities.PersonaEntity;
 import ProyectoFinalTienda.TiendaVideojuegos.model.entities.ReservaEntity;
 import ProyectoFinalTienda.TiendaVideojuegos.model.entities.VideojuegoEntity;
+import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoAlquiler;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoReserva;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,8 +27,11 @@ import ProyectoFinalTienda.TiendaVideojuegos.repositories.VideojuegoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -54,6 +59,12 @@ public class InventarioItemService {
         VideojuegoEntity videojuego = videojuegoRepository.findById(request.getVideojuegoId()).
                 orElseThrow(() -> new VideojuegoNoEncontradoException("Videojuego con id: " + request.getVideojuegoId() + " no encontrado."));
 
+        if (!videojuego.isActivo()) {
+            throw new BusinessException(
+                    "No se puede crear un inventario para un videojuego dado de baja."
+            );
+        }
+
         validarCreate(request);
 
         InventarioItemEntity entity = inventarioItemMapper.toEntity(request, videojuego);
@@ -63,15 +74,7 @@ public class InventarioItemService {
 
     /// Read
 
-    public List<InventarioItemResponse> obtenerTodos(){
-        List<InventarioItemEntity> inventarios = inventarioItemRepository.findAll();
-        if (inventarios.isEmpty()) {
-            throw new InventarioItemNoEncontradoException("No se encontró ningún inventario en el sistema.");
-        }
-        return inventarioItemMapper.toResponseList(inventarios);
-    }
-
-    public Page<InventarioItemResponse> listarTodos(Pageable paginacion) {
+    public Page<InventarioItemResponse> obtenerTodos(Pageable paginacion) {
         return inventarioItemRepository.findAll(paginacion)
                 .map(inventario -> {
 
@@ -87,6 +90,23 @@ public class InventarioItemService {
                 });
     }
 
+    public Page<InventarioItemResponse> listarActivos(Pageable paginacion) {
+        return inventarioItemRepository.findByActivoTrue(paginacion)
+                .map(inventario -> {
+
+                    VideojuegoResponse videojuegoResponse =
+                            videojuegoMapper.toResponse(
+                                    inventario.getVideojuego()
+                            );
+
+                    return inventarioItemMapper.toResponse(
+                            inventario,
+                            videojuegoResponse
+                    );
+                });
+    }
+
+
     public InventarioItemResponse buscarPorId(int id){
         InventarioItemEntity entity = inventarioItemRepository.findById(id)
                 .orElseThrow(() -> new InventarioItemNoEncontradoException("Inventario con id: " + id + " no encontrado."));
@@ -95,7 +115,10 @@ public class InventarioItemService {
 
     public Page<InventarioItemResponse> buscarPorVideojuego(int videojuegoId, Pageable paginacion) {
         Page<InventarioItemEntity> inventarios =
-                inventarioItemRepository.findByVideojuegoId(videojuegoId, paginacion);
+                inventarioItemRepository.findByVideojuego_VideojuegoIdAndActivoTrue(
+                        videojuegoId,
+                        paginacion
+                );
         if (inventarios.isEmpty()) {
             throw new InventarioItemNoEncontradoException("No se encontró ningún inventario con la id del videojuego: " + videojuegoId);
         }
@@ -107,33 +130,29 @@ public class InventarioItemService {
                 Plataformas plataforma) {
 
             Page<InventarioItemEntity> inventarios =
-                    inventarioItemRepository.findByPlataforma(plataforma, paginacion);
+                    inventarioItemRepository.findByPlataformaAndActivoTrue(
+                            plataforma,
+                            paginacion
+                    );
 
-            if (inventarios.isEmpty()) {
-                throw new InventarioItemNoEncontradoException(
-                        "No se encontró ningún inventario con la plataforma: " + plataforma);
-            }
-
-        return inventarios.map(this::mapearInventario);
-        }
+            return inventarios.map(this::mapearInventario);
+    }
 
     public Page<InventarioItemResponse> buscarMasBaratosQue(
             double valor,
             Pageable paginacion) {
 
-        if (valor < 0) {
-            throw new IllegalArgumentException("El valor debe ser mayor a 0.");
+        if (valor <= 0) {
+            throw new IllegalArgumentException(
+                    "El valor debe ser mayor a 0."
+            );
         }
 
         Page<InventarioItemEntity> inventarios =
-                inventarioItemRepository.findByPrecioDiarioLessThan(
+                inventarioItemRepository.findByPrecioDiarioLessThanAndActivoTrue(
                         valor,
-                        paginacion);
-
-        if (inventarios.isEmpty()) {
-            throw new InventarioItemNoEncontradoException(
-                    "No se encontró ningún inventario con precio menor a: " + valor);
-        }
+                        paginacion
+                );
 
         return inventarios.map(this::mapearInventario);
     }
@@ -143,70 +162,131 @@ public class InventarioItemService {
             double valor,
             Pageable paginacion) {
 
-        if (valor < 0) {
-            throw new IllegalArgumentException("El valor debe ser mayor a 0.");
+        if (valor <= 0) {
+            throw new IllegalArgumentException(
+                    "El valor debe ser mayor a 0."
+            );
         }
 
         Page<InventarioItemEntity> inventarios =
-                inventarioItemRepository.findByPlataformaAndPrecioDiarioLessThan(
+                inventarioItemRepository.findByPlataformaAndPrecioDiarioLessThanAndActivoTrue(
                         plataforma,
                         valor,
-                        paginacion);
-
-        if (inventarios.isEmpty()) {
-            throw new InventarioItemNoEncontradoException(
-                    "No se encontró ningún inventario con plataforma "
-                            + plataforma
-                            + " y precio menor a "
-                            + valor);
-        }
+                        paginacion
+                );
 
         return inventarios.map(this::mapearInventario);
     }
 
     /// Update
 
-    public InventarioItemResponse actualizarCompleto(int id, InventarioItemCreateOrReplaceRequest nuevosDatos) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventarioItemResponse editarPrecio(int id, InventarioItemEdicionRequest request) {
 
-        InventarioItemEntity existente = obtenerInventarioPorId(id);
+        InventarioItemEntity existente = bloquearInventario(id);
 
-        validarUpdate(
-                nuevosDatos.getVideojuegoId(),
-                nuevosDatos.getPlataforma(),
-                id
-        );
+        if (!existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario está dado de baja y no se puede modificar."
+            );
+        }
 
-        validarStock(nuevosDatos.getStockDisponible(), nuevosDatos.getStockTotal());
-
-        existente.setPrecioDiario(nuevosDatos.getPrecioDiario());
-        existente.setStockTotal(nuevosDatos.getStockTotal());
-        existente.setStockDisponible(nuevosDatos.getStockDisponible());
-
-        return mapearResponse(inventarioItemRepository.save(existente));
-    }
-
-    public InventarioItemResponse actualizarPorCampo(int id, InventarioItemUpdateRequest datosActualizados) {
-        InventarioItemEntity existente = inventarioItemRepository.findById(id)
-                .orElseThrow(() -> new InventarioItemNoEncontradoException("Inventario con id: " + id + " no encontrado."));
+        if (!existente.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "El videojuego asociado está dado de baja y no se puede modificar su inventario."
+            );
+        }
 
         validarUpdate(
                 existente.getVideojuego().getVideojuegoId(),
                 existente.getPlataforma(),
                 id
         );
-        inventarioItemMapper.actualizarEntity(existente, datosActualizados);
-        validarStock(existente.getStockDisponible(), existente.getStockTotal());
+
+        existente.setPrecioDiario(request.precioDiario());
 
         return mapearResponse(inventarioItemRepository.save(existente));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventarioItemResponse actualizarPorCampo(int id, InventarioItemUpdateRequest datosActualizados) {
+
+        InventarioItemEntity existente = bloquearInventario(id);
+
+        if (!existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario está dado de baja y no se puede modificar."
+            );
+        }
+
+        if (!existente.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "El videojuego asociado está dado de baja y no se puede modificar su inventario."
+            );
+        }
+
+        validarUpdate(
+                existente.getVideojuego().getVideojuegoId(),
+                existente.getPlataforma(),
+                id
+        );
+
+        int stockDisponibleAnterior = existente.getStockDisponible();
+        ajustarStock(existente, datosActualizados.getStockTotal(), datosActualizados.getStockDisponible());
+        if (datosActualizados.getPrecioDiario() != null &&
+                datosActualizados.getPrecioDiario().compareTo(BigDecimal.ZERO) > 0) {
+            existente.setPrecioDiario(datosActualizados.getPrecioDiario());
+        }
+
+        InventarioItemEntity guardado = inventarioItemRepository.save(existente);
+        if (guardado.getStockDisponible() > stockDisponibleAnterior) {
+            eventPublisher.publishEvent(new StockDisponibleEvent(guardado.getInventarioItemId()));
+        }
+        return mapearResponse(guardado);
+    }
+
+    private void ajustarStock(InventarioItemEntity inventario, Integer totalSolicitado, Integer disponibleSolicitado) {
+        int total = totalSolicitado != null && totalSolicitado >= 0 ? totalSolicitado : inventario.getStockTotal();
+        int disponible = disponibleSolicitado != null && disponibleSolicitado >= 0
+                ? disponibleSolicitado : inventario.getStockDisponible();
+        validarStock(disponible, total);
+
+        if (total == inventario.getStockTotal() && disponible == inventario.getStockDisponible()) {
+            return;
+        }
+
+        long alquiladas = inventarioItemRepository.contarUnidadesAlquiladas(
+                inventario.getInventarioItemId(), EstadoAlquiler.EN_CURSO);
+        // La unidad sigue apartada hasta que el proceso de vencimiento cambie el estado.
+        long reservadas = inventario.getListaDeEspera().stream()
+                .filter(reserva -> reserva.getEstadoReserva() == EstadoReserva.NOTIFICADA)
+                .count();
+        if (disponible + alquiladas + reservadas > total) {
+            throw new StockNoValidoException("El ajuste de stock debe respetar las unidades alquiladas o reservadas.");
+        }
+
+        inventario.setStockTotal(total);
+        inventario.setStockDisponible(disponible);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public InventarioItemResponse agregarStock(int id, int cantidad) {
 
-        InventarioItemEntity existente = obtenerInventarioPorId(id);
+        InventarioItemEntity existente = bloquearInventario(id);
+
+        if (!existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario está dado de baja y no se puede agregar stock."
+            );
+        }
+
+        if (!existente.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "El videojuego asociado está dado de baja y no se puede agregar stock."
+            );
+        }
 
         existente.aumentarStockTotal(cantidad);
-
         existente.aumentarStockDisponible(cantidad);
 
         InventarioItemEntity guardado =
@@ -218,7 +298,9 @@ public class InventarioItemService {
                 )
         );
 
-        System.out.println("Evento publicado para inventario " + guardado.getInventarioItemId());
+        System.out.println(
+                "Evento publicado para inventario " + guardado.getInventarioItemId()
+        );
 
         return mapearResponse(guardado);
     }
@@ -231,12 +313,9 @@ public class InventarioItemService {
 //        return mapearResponse(inventarioItemRepository.save(existente));
 //    }
 
-    @Transactional
-    public void devolverVideojuego(
-            InventarioItemEntity inventario,
-            int cantidad
-    ) {
-
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void devolverVideojuego(int inventarioId, int cantidad) {
+        InventarioItemEntity inventario = bloquearInventario(inventarioId);
         inventario.aumentarStockDisponible(cantidad);
 
         eventPublisher.publishEvent(
@@ -246,34 +325,43 @@ public class InventarioItemService {
         );
     }
 
-    /// Delete
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void eliminar(int id) {
-        InventarioItemEntity inventario = obtenerInventarioPorId(id);
+        InventarioItemEntity inventario = bloquearInventario(id);
+
+        if (!inventario.isActivo()) {
+            throw new BusinessException(
+                    "El inventario ya se encuentra dado de baja."
+            );
+        }
 
         validarSinCompromisos(inventario);
 
-        inventarioItemRepository.delete(inventario);
+        inventario.setActivo(false);
+        inventarioItemRepository.save(inventario);
     }
 
-    public InventarioItemResponse darDeBaja(int id) throws StockNoValidoException {
-        InventarioItemEntity existente = obtenerInventarioPorId(id);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventarioItemResponse darDeBaja(int id) {
+        InventarioItemEntity existente = bloquearInventario(id);
+
+        if (!existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario ya se encuentra dado de baja."
+            );
+        }
 
         validarSinCompromisos(existente);
 
-        /// En una evolución futura del sistema agregaría un estado de inventario inactivo o
-        /// discontinuado. En esta versión decidimos priorizar la consistencia de los alquileres
-        /// y reservas existentes.
-
-        existente.setStockTotal(0);
-        existente.setStockDisponible(0);
+        existente.setActivo(false);
 
         return mapearResponse(inventarioItemRepository.save(existente));
     }
 
     /// Aggregate root
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservaResponse crearReserva(
             Integer inventarioId,
             ReservaRequest request
@@ -288,7 +376,25 @@ public class InventarioItemService {
                                         + request.getPersonaDni()
                         ));
 
-        InventarioItemEntity inventario = obtenerInventarioPorId(inventarioId);
+        if (!persona.isActivo()) {
+            throw new BusinessException(
+                    "La persona está dada de baja y no puede realizar reservas."
+            );
+        }
+
+        InventarioItemEntity inventario = bloquearInventario(inventarioId);
+
+        if (!inventario.isActivo()) {
+            throw new BusinessException(
+                    "El inventario está dado de baja y no se pueden realizar reservas."
+            );
+        }
+
+        if (!inventario.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "El videojuego asociado está dado de baja y no se pueden realizar reservas."
+            );
+        }
 
         if (inventario.getStockDisponible() > 0) {
             throw new BusinessException(
@@ -333,6 +439,13 @@ public class InventarioItemService {
 
     /// Helpers privados
 
+    private InventarioItemEntity bloquearInventario(int id) {
+        return inventarioItemRepository.buscarPorIdParaActualizar(id)
+                .orElseThrow(() -> new InventarioItemNoEncontradoException(
+                        "Inventario con id: " + id + " no encontrado."
+                ));
+    }
+
     private InventarioItemEntity obtenerInventarioPorId(int id) {
         return inventarioItemRepository.findById(id)
                 .orElseThrow(() -> new InventarioItemNoEncontradoException(
@@ -341,11 +454,23 @@ public class InventarioItemService {
     }
 
     private void validarSinCompromisos(InventarioItemEntity inventario) {
-        if (inventario.getStockTotal()
-                != inventario.getStockDisponible()) {
 
+        if (inventario.getStockTotal() != inventario.getStockDisponible()) {
             throw new StockNoValidoException(
                     "Hay copias comprometidas."
+            );
+        }
+
+        boolean tieneReservasActivas = inventario.getListaDeEspera()
+                .stream()
+                .anyMatch(reserva ->
+                        reserva.getEstadoReserva() == EstadoReserva.PENDIENTE
+                                || reserva.getEstadoReserva() == EstadoReserva.NOTIFICADA
+                );
+
+        if (tieneReservasActivas) {
+            throw new BusinessException(
+                    "No se puede dar de baja el inventario porque tiene reservas pendientes o notificadas."
             );
         }
     }

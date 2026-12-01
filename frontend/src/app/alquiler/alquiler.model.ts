@@ -1,5 +1,6 @@
 export interface AlquilerModel {
   alquilerId: number;
+  activo?: boolean;
   personaResponse: PersonaResponse;
   fechaInicio: string;
   fechaFin: string;
@@ -21,12 +22,10 @@ export interface PersonaResponse {
 }
 
 export interface DetalleAlquilerResponse {
-  detalleAlquilerId?: number;
+  detalleAlquilerId: number;
   cantidad: number;
   subtotal: number;
-
-  inventarioItemResponse?: InventarioItemResponse;
-  inventarioItem?: InventarioItemResponse;
+  inventario: InventarioItemResponse;
 }
 
 export interface InventarioItemResponse {
@@ -59,4 +58,26 @@ export interface PagoResponse {
   pagoId?: number;
   monto?: number;
   fechaPago?: string;
+}
+export interface ValidarDisponibilidadResponse {
+  puedeCrearAlquiler: boolean;
+  faltantes: ItemConStockInsuficiente[];
+  disponibilidad: DisponibilidadItem[];
+}
+
+export interface ItemConStockInsuficiente {
+  inventarioItemId: number;
+  titulo: string;
+  plataforma: string;
+  cantidadSolicitada: number;
+  cantidadDisponible: number;
+}
+
+export interface DisponibilidadItem {
+  inventarioItemId: number;
+  cantidadSolicitada: number;
+  stockLibre: number;
+  cantidadDisponibleParaCliente: number;
+  reservaPropiaVigente: boolean;
+  motivo: string | null;
 }

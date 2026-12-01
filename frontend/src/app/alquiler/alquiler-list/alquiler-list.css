@@ -8,6 +8,18 @@ h2 {
   text-shadow: 0 0 10px rgba(255, 255, 255, 0.05);
 }
 
+.error-message {
+  width: 90%;
+  max-width: 1100px;
+  margin: 0 auto 20px;
+  padding: 12px 16px;
+  border: 1px solid #b94a48;
+  border-radius: 8px;
+  background: rgba(185, 74, 72, 0.15);
+  color: #ffb3b3;
+  text-align: center;
+}
+
 /* Barra de filtros */
 .controls {
   width: 90%;
@@ -35,6 +47,11 @@ h2 {
 
 .controls input[type="text"]:focus {
   border-color: #4c84ff;
+}
+
+.controls input[type="text"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Checkbox */
@@ -114,12 +131,30 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Tabla */
-table {
-  width: 90%;
-  max-width: 1100px;
-  margin: auto;
+.acciones-alquiler {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
 
+.acciones-alquiler button {
+  padding-inline: 10px;
+}
+
+/* Tabla */
+.tabla-alquileres {
+  width: calc(100% - 24px);
+  max-width: 1200px;
+  margin: auto;
+  overflow-x: auto;
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.35);
+}
+
+table {
+  width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
 
   background:
@@ -129,13 +164,7 @@ table {
       rgba(20,28,36,.92)
     );
 
-  border-radius: 12px;
-  overflow: hidden;
-
   backdrop-filter: blur(8px);
-
-  box-shadow:
-    0 8px 18px rgba(0,0,0,.35);
 }
 
 /* Encabezado */
@@ -145,7 +174,7 @@ thead {
 
 thead th {
   color: #f4f7fb;
-  padding: 15px;
+  padding: 15px 12px;
   text-align: center;
   border-bottom: 1px solid #2d3945;
 }
@@ -154,8 +183,35 @@ thead th {
 tbody td {
   color: #d9e1e8;
   text-align: center;
-  padding: 14px;
+  padding: 14px 12px;
   border-bottom: 1px solid rgba(255,255,255,.06);
+}
+
+.videojuegos-celda {
+  vertical-align: middle;
+}
+
+.videojuegos-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.videojuegos-lista li + li {
+  margin-top: 0.35rem;
+}
+
+.fecha-alquiler {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  thead th,
+  tbody td {
+    padding: 10px;
+  }
 }
 
 tbody tr {
@@ -166,11 +222,12 @@ tbody tr:hover {
   background: rgba(76,132,255,.08);
 }
 
-/* Acciones */
-tbody td:last-child {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
+.inactive-label {
+  display: block;
+  margin-top: 4px;
+  color: #ef7a7a;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 /* Mensaje sin resultados */

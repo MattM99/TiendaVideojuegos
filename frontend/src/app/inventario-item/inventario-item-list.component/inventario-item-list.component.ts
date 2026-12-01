@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { InventarioItemService } from '../inventario-item.service';
 import { InventarioItemModel } from '../inventario-item.model';
@@ -6,7 +6,7 @@ import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { VideojuegoService } from '../../videojuego/videojuego.service';
 import { VideojuegoModel } from '../../videojuego/videojuego.model';
-import { ErrorService } from '../../shared/error/error';
+import { AuthService } from '../../auth/auth-service/auth';
 
 @Component({
   selector: 'app-inventario-item-list.component',
@@ -19,7 +19,9 @@ export class InventarioItemListComponent implements OnInit {
   private service = inject(InventarioItemService);
   private videojuegoService = inject(VideojuegoService);
   private router = inject(Router);
-  private errorService = inject(ErrorService);
+  private auth = inject(AuthService);
+
+  usuario = computed(() => this.auth.currentUser());
 
   inventarioItemsWithTitle = signal<{ item: InventarioItemModel; titulo: string }[]>([]);
   videojuegos = signal<VideojuegoModel[]>([]);
@@ -36,6 +38,7 @@ export class InventarioItemListComponent implements OnInit {
   videojuegoIdBusqueda = signal(0);
   plataformaBusqueda = signal('');
   precioBusqueda = signal('');
+  mostrarBajas = signal(false);
   sinResultados = signal(false);
 
   plataformas = [
@@ -58,14 +61,23 @@ export class InventarioItemListComponent implements OnInit {
   loadVideojuegos() {
     this.videojuegoService.getPage(0, 100, 'titulo', 'asc').subscribe({
       next: (response) => this.videojuegos.set(response.content),
-      error: err => this.errorService.mostrar(err)
+      error: (err) => console.error('Error cargando videojuegos', err),
     });
   }
 
   loadInventario() {
     let request;
 
-    if (this.tipoBusqueda() === 'videojuego' && this.videojuegoIdBusqueda() > 0) {
+    if (this.mostrarBajas()) {
+      request = this.service.getPage(
+        this.page(),
+        this.size(),
+        this.sortBy(),
+        this.direction(),
+        true
+      );
+
+    } else if (this.tipoBusqueda() === 'videojuego' && this.videojuegoIdBusqueda() > 0) {
       request = this.service.buscarPorVideojuego(
         this.videojuegoIdBusqueda(),
         this.page(),
@@ -240,6 +252,19 @@ export class InventarioItemListComponent implements OnInit {
     this.loadInventario();
   }
 
+  changeMostrarBajas(event: Event) {
+    const value = (event.target as HTMLInputElement).checked;
+
+    this.mostrarBajas.set(value);
+    this.tipoBusqueda.set('');
+    this.videojuegoIdBusqueda.set(0);
+    this.plataformaBusqueda.set('');
+    this.precioBusqueda.set('');
+    this.page.set(0);
+
+    this.loadInventario();
+  }
+
   delete(id?: number) {
     if (!id) return;
 
@@ -247,7 +272,7 @@ export class InventarioItemListComponent implements OnInit {
 
     this.service.delete(id).subscribe({
       next: () => this.loadInventario(),
-      error: err => this.errorService.mostrar(err)
+      error: () => alert('Error al eliminar el item del inventario'),
     });
   }
 
