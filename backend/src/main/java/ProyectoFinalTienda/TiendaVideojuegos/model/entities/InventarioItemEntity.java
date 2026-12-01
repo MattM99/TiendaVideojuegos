@@ -150,6 +150,16 @@ public class InventarioItemEntity {
         reserva.setInventarioItem(null);
     }
 
+    public EstadoReserva cancelarReserva(ReservaEntity reserva) {
+        EstadoReserva estadoAnterior = reserva.cancelarReserva();
+
+        if (estadoAnterior == EstadoReserva.NOTIFICADA) {
+            stockDisponible++;
+        }
+
+        return estadoAnterior;
+    }
+
     public Optional<ReservaEntity> obtenerSiguienteReservaPendiente() {
         return this.listaDeEspera.stream()
                 .filter(r -> r.getEstadoReserva() == EstadoReserva.PENDIENTE)
