@@ -1,6 +1,8 @@
 package ProyectoFinalTienda.TiendaVideojuegos.services;
 
 import ProyectoFinalTienda.TiendaVideojuegos.controllers.AlquilerController;
+import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.AlquilerUpdateRequest;
+import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.CerrarAlquilerRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.requests.DetalleAlquilerCorreccionRequest;
 import ProyectoFinalTienda.TiendaVideojuegos.dtos.responses.AlquilerResponse;
 import ProyectoFinalTienda.TiendaVideojuegos.events.StockDisponibleEvent;
@@ -16,6 +18,7 @@ import ProyectoFinalTienda.TiendaVideojuegos.model.entities.ReservaEntity;
 import ProyectoFinalTienda.TiendaVideojuegos.model.entities.VideojuegoEntity;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoAlquiler;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoReserva;
+import ProyectoFinalTienda.TiendaVideojuegos.model.enums.MetodoPago;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.OrigenDetalleAlquiler;
 import ProyectoFinalTienda.TiendaVideojuegos.model.enums.Plataformas;
 import ProyectoFinalTienda.TiendaVideojuegos.repositories.AlquilerRepository;
@@ -40,6 +43,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -141,40 +146,138 @@ class AlquilerCorreccionTest {
     }
 
     @Test
-    void aumentaSoloLaDiferenciaDesdeStockLibreAunqueElClienteTengaUnaReserva() {
+    void aumentaSoloLaDiferenciaDesdeStockLibreYConservaLaTarifaOriginal() {
+        fijarTarifaOriginal("1000.00");
+        origen.setPrecioDiario(new BigDecimal("1500.00"));
+        DetalleAlquilerEntity otroDetalle = agregarDetalle(41,
+                inventario(9, juegoOriginal, Plataformas.PS5, 200), OrigenDetalleAlquiler.STOCK_LIBRE);
+        alquiler.calcularMontoDiario();
         ReservaEntity reserva = notificarReserva(origen);
         prepararDetalleExistente();
         bloquear(origen);
         prepararRespuesta();
 
-        corregir(ORIGEN_ID, 3);
+        corregir(ORIGEN_ID, 2);
 
         verify(inventarioItemRepository).buscarPorIdParaActualizar(ORIGEN_ID);
-        assertEquals(1, origen.getStockDisponible());
-        assertEquals(3, detalle.getCantidad());
-        assertEquals(BigDecimal.valueOf(300), alquiler.getMontoDiarioAlquiler());
+        assertEquals(2, origen.getStockDisponible());
+        assertEquals(2, detalle.getCantidad());
+        assertEquals(new BigDecimal("2000.00"), detalle.getSubtotal());
+        assertEquals(BigDecimal.valueOf(200), otroDetalle.getSubtotal());
+        assertEquals(new BigDecimal("2200.00"), alquiler.getMontoDiarioAlquiler());
         assertEquals(EstadoReserva.NOTIFICADA, reserva.getEstadoReserva());
         assertNull(detalle.getReservaConsumidaId());
         verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    void devuelveSoloLaDiferenciaAlReducirLaCantidad() {
-        detalle.setCantidad(3);
-        detalle.calcularSubtotal();
-        alquiler.calcularMontoDiario();
-        origen.setStockDisponible(1);
+    void devuelveSoloLaDiferenciaAlReducirLaCantidadYConservaLaTarifaOriginal() {
+        detalle.setCantidad(2);
+        fijarTarifaOriginal("1000.00");
+        origen.setPrecioDiario(new BigDecimal("1500.00"));
+        origen.setStockDisponible(2);
         prepararDetalleExistente();
         bloquear(origen);
         prepararRespuesta();
 
         corregir(ORIGEN_ID, 1);
 
-        verify(inventarioItemService).devolverVideojuego(ORIGEN_ID, 2);
+        verify(inventarioItemService).devolverVideojuego(ORIGEN_ID, 1);
         assertEquals(3, origen.getStockDisponible());
         assertEquals(1, detalle.getCantidad());
-        assertEquals(BigDecimal.valueOf(100), alquiler.getMontoDiarioAlquiler());
+        assertEquals(new BigDecimal("1000.00"), detalle.getSubtotal());
+        assertEquals(new BigDecimal("1000.00"), alquiler.getMontoDiarioAlquiler());
         verificarEventoDeDevolucion();
+    }
+
+    @Test
+    void cambiosSucesivosConservanLosCentavosDeLaTarifaPactada() {
+        fijarTarifaOriginal("10.37");
+        origen.setPrecioDiario(new BigDecimal("25.25"));
+        prepararDetalleExistente();
+        bloquear(origen);
+        prepararRespuesta();
+
+        corregir(ORIGEN_ID, 3);
+        assertEquals(new BigDecimal("31.11"), detalle.getSubtotal());
+
+        corregir(ORIGEN_ID, 2);
+        assertEquals(new BigDecimal("20.74"), detalle.getSubtotal());
+
+        corregir(ORIGEN_ID, 1);
+        assertEquals(new BigDecimal("10.37"), detalle.getSubtotal());
+        assertEquals(new BigDecimal("10.37"), alquiler.getMontoDiarioAlquiler());
+        assertEquals(3, origen.getStockDisponible());
+    }
+
+    @Test
+    void redondeaUnaSolaVezSiElSubtotalAnteriorNoSeDivideExactamenteEnCentavos() {
+        detalle.setCantidad(3);
+        detalle.setSubtotal(new BigDecimal("10.00"));
+        alquiler.calcularMontoDiario();
+        origen.setStockDisponible(1);
+        prepararDetalleExistente();
+        bloquear(origen);
+        prepararRespuesta();
+
+        corregir(ORIGEN_ID, 2);
+
+        assertEquals(new BigDecimal("6.67"), detalle.getSubtotal());
+        assertEquals(new BigDecimal("6.67"), alquiler.getMontoDiarioAlquiler());
+    }
+
+    @Test
+    void actualizarSoloFechaFinConservaElMontoDiario() {
+        LocalDate hoy = LocalDate.now();
+        alquiler.setFechaInicio(hoy.minusDays(1));
+        alquiler.setFechaFin(hoy.plusDays(1));
+        fijarTarifaOriginal("1000.00");
+        origen.setPrecioDiario(new BigDecimal("1500.00"));
+        LocalDate nuevaFechaFin = hoy.plusDays(3);
+        AlquilerUpdateRequest request = new AlquilerUpdateRequest();
+        request.setFechaFin(nuevaFechaFin);
+        prepararAlquilerExistente();
+        prepararRespuesta();
+
+        alquilerService.actualizar(ALQUILER_ID, request);
+
+        assertEquals(nuevaFechaFin, alquiler.getFechaFin());
+        assertEquals(new BigDecimal("1000.00"), detalle.getSubtotal());
+        assertEquals(new BigDecimal("1000.00"), alquiler.getMontoDiarioAlquiler());
+        assertEquals(new BigDecimal("5000.00"), alquiler.calcularCostoFijo());
+        verifyNoInteractions(inventarioItemRepository, inventarioItemService, eventPublisher);
+    }
+
+    @Test
+    void cierreTrasCorregirLaCantidadUsaLaTarifaPactadaParaElCostoYElAtraso() {
+        LocalDate hoy = LocalDate.now();
+        alquiler.setFechaInicio(hoy.minusDays(2));
+        alquiler.setFechaFin(hoy.minusDays(1));
+        fijarTarifaOriginal("1000.00");
+        origen.setPrecioDiario(new BigDecimal("1500.00"));
+        prepararDetalleExistente();
+        bloquear(origen);
+        prepararRespuesta();
+
+        corregir(ORIGEN_ID, 2);
+
+        assertEquals(new BigDecimal("4000.00"), alquiler.calcularCostoFijo());
+        var unidades = mock(AlquilerRepository.UnidadesParaDevolver.class);
+        when(unidades.getInventarioItemId()).thenReturn(ORIGEN_ID);
+        when(unidades.getCantidad()).thenReturn(2);
+        when(alquilerRepository.buscarUnidadesParaDevolver(ALQUILER_ID)).thenReturn(List.of(unidades));
+        CerrarAlquilerRequest request = new CerrarAlquilerRequest();
+        request.setMetodoPago(MetodoPago.EFECTIVO);
+        request.setDescuento(new BigDecimal("0.10"));
+
+        alquilerService.cerrarAlquiler(ALQUILER_ID, request);
+
+        assertEquals(EstadoAlquiler.FINALIZADO, alquiler.getEstadoAlquiler());
+        assertEquals(1, alquiler.getPenalizaciones().size());
+        assertEquals(new BigDecimal("2800.00"), alquiler.getPago().getPenalizacionTotal());
+        assertEquals(new BigDecimal("6400.00"), alquiler.getPago().getMontoFinal());
+        verify(inventarioItemService).devolverVideojuego(ORIGEN_ID, 2);
+        assertEquals(4, origen.getStockDisponible());
     }
 
     @Test
@@ -261,7 +364,8 @@ class AlquilerCorreccionTest {
     }
 
     @Test
-    void devuelveElAlquilerSinGuardarNiEmitirEventosCuandoNoHayCambios() {
+    void devuelveElAlquilerSinGuardarNiRecalcularAunqueHayaCambiadoElPrecio() {
+        origen.setPrecioDiario(new BigDecimal("150.00"));
         prepararDetalleExistente();
         bloquear(origen);
         AlquilerResponse respuesta = new AlquilerResponse();
@@ -269,6 +373,7 @@ class AlquilerCorreccionTest {
 
         assertSame(respuesta, corregir(ORIGEN_ID, 1));
 
+        assertEquals(BigDecimal.valueOf(100), detalle.getSubtotal());
         verificarAlquilerSinCambios();
     }
 
@@ -286,6 +391,12 @@ class AlquilerCorreccionTest {
                 .andExpect(jsonPath("$.mensaje").isString());
 
         verifyNoInteractions(alquilerRepository, inventarioItemRepository, eventPublisher);
+    }
+
+    private void fijarTarifaOriginal(String precio) {
+        origen.setPrecioDiario(new BigDecimal(precio));
+        detalle.calcularSubtotal();
+        alquiler.calcularMontoDiario();
     }
 
     private void prepararAlquilerExistente() {

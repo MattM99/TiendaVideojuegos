@@ -284,9 +284,13 @@ public class AlquilerService {
             inventarioItemService.devolverVideojuego(inventarioOrigenId, unidadesADevolver);
         }
 
-        detalle.setInventarioItem(destino);
-        detalle.setCantidad(cantidadNueva);
-        detalle.calcularSubtotal();
+        if (mismoInventario) {
+            detalle.cambiarCantidadConTarifaPactada(cantidadNueva);
+        } else {
+            detalle.setInventarioItem(destino);
+            detalle.setCantidad(cantidadNueva);
+            detalle.calcularSubtotal();
+        }
         alquiler.calcularMontoDiario();
         return alquilerMapper.toResponse(alquilerRepository.save(alquiler));
     }

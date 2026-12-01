@@ -8,6 +8,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Entity
 @Getter
@@ -73,6 +74,12 @@ public class DetalleAlquilerEntity {
         this.origenEntrega = idReservaConsumida == null
                 ? OrigenDetalleAlquiler.STOCK_LIBRE
                 : OrigenDetalleAlquiler.RESERVA;
+    }
+
+    public void cambiarCantidadConTarifaPactada(int cantidadNueva) {
+        subtotal = subtotal.multiply(BigDecimal.valueOf(cantidadNueva))
+                .divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP);
+        cantidad = cantidadNueva;
     }
 
     public void calcularSubtotal() {
