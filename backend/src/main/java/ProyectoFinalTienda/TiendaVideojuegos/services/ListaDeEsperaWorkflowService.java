@@ -9,6 +9,7 @@ import ProyectoFinalTienda.TiendaVideojuegos.model.enums.EstadoReserva;
 import ProyectoFinalTienda.TiendaVideojuegos.model.interfaces.Notificador;
 import ProyectoFinalTienda.TiendaVideojuegos.repositories.InventarioItemRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -25,6 +26,8 @@ public class ListaDeEsperaWorkflowService {
 
     @Autowired
     InventarioItemRepository inventarioItemRepository;
+    @Autowired
+    ApplicationEventPublisher eventPublisher;
 
     @TransactionalEventListener(
             phase = TransactionPhase.BEFORE_COMMIT
@@ -93,6 +96,38 @@ public class ListaDeEsperaWorkflowService {
             if (!inventario.expirarReservasVencidas(LocalDateTime.now()).isEmpty()) {
                 procesarListaDeEspera(inventario);
             }
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void cancelarReserva(int inventarioItemId, int reservaId) {
+
+        InventarioItemEntity item = bloquearInventario(inventarioItemId);
+
+        ReservaEntity reserva = item.obtenerReservaPorId(reservaId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Reserva con id: " + reservaId + " no encontrada."
+                ));
+
+        // El aggregate root cancela la reserva y libera stock (esto ultimo solo si estaba NOTIFICADA).
+        EstadoReserva estadoAnterior = item.cancelarReserva(reserva);
+
+        // Notifica la cancelación en ambos casos.
+        Notificador notificador =
+                NotificadorFactory.obtenerNotificadorPara(reserva.getPersona());
+
+        notificador.notificar(
+                reserva.getPersona(),
+                "Tu reserva de " + item.getVideojuego().getTitulo()
+                        + " ha sido cancelada."
+        );
+
+        // Si estaba NOTIFICADA, se liberó una copia.
+        // Reutilizamos el flujo que ya procesa las reservas pendientes.
+        if (estadoAnterior == EstadoReserva.NOTIFICADA) {
+            eventPublisher.publishEvent(
+                    new StockDisponibleEvent(item.getInventarioItemId())
+            );
         }
     }
 
