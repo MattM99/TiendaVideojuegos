@@ -33,6 +33,7 @@ export class ReservaList implements OnInit {
   inventarioId!: number;
 
   inventarioItem = signal<InventarioItemModel | null>(null);
+  cancelandoReservaId = signal<number | null>(null);
   reservas = signal<ReservaRow[]>([]);
 
   cargando = signal(false);
@@ -106,6 +107,50 @@ export class ReservaList implements OnInit {
         console.error('Error cargando reservas', err);
         this.errorMessage = 'No se pudieron cargar las reservas.';
         this.cargando.set(false);
+      }
+    });
+  }
+
+  cancelarReserva(row: ReservaRow): void {
+  const reserva = row.reserva;
+
+  // Protección adicional: solamente cancelar reservas válidas.
+  if (
+    reserva.estadoReserva !== 'PENDIENTE' &&
+    reserva.estadoReserva !== 'NOTIFICADA'
+  ) {
+    return;
+  }
+
+  const confirmar = window.confirm(
+    `¿Estás seguro de que deseas cancelar la reserva de ${row.cliente}?`
+  );
+
+  if (!confirmar) return;
+
+  this.errorMessage = '';
+  this.cancelandoReservaId.set(reserva.reservaId);
+
+  this.reservaService.cancelarReserva(
+    this.inventarioId,
+    reserva.reservaId
+  ).subscribe({
+      next: () => {
+        this.cancelandoReservaId.set(null);
+
+        // Recargamos porque el backend podría haber notificado
+        // a otra persona de la lista de espera.
+        this.cargarReservas();
+      },
+      error: (err) => {
+        console.error('Error cancelando reserva', err);
+
+        this.errorMessage =
+          err.error?.message ||
+          err.error?.mensaje ||
+          'No se pudo cancelar la reserva.';
+
+        this.cancelandoReservaId.set(null);
       }
     });
   }

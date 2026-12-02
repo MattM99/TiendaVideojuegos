@@ -102,8 +102,10 @@ public class AlquilerService {
         return inventarios;
     }
 
-    private void construirDetalle(
-            DetalleAlquilerRequest request, AlquilerEntity alquiler, PersonaEntity persona, InventarioItemEntity inventario) {
+    private void construirDetalle(DetalleAlquilerRequest request,
+                                  AlquilerEntity alquiler,
+                                  PersonaEntity persona,
+                                  InventarioItemEntity inventario) {
         validarInventarioHabilitado(inventario);
         ReservaEntity reservaPropia = buscarReservaPropiaNotificada(persona, inventario);
         DisponibilidadItem disponibilidad = evaluarDisponibilidad(inventario, request.getCantidad(), reservaPropia);

@@ -30,4 +30,15 @@ export class ReservaService {
       `${this.apiUrl}/${inventarioId}/reservas/listar`
     );
   }
+
+  cancelarReserva(
+    inventarioId: number,
+    reservaId: number
+  ): Observable<void> {
+    return this.http.patch<void>(
+      `${this.apiUrl}/${inventarioId}/reservas/${reservaId}/cancelar`,
+      null
+    );
+  }
+  
 }
