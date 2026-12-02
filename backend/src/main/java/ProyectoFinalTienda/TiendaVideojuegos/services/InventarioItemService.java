@@ -52,6 +52,8 @@ public class InventarioItemService {
     private ReservaMapper reservaMapper;
     @Autowired
     private PersonaRepository  personaRepository;
+    @Autowired
+    private ListaDeEsperaWorkflowService listaDeEsperaWorkflowService;
 
     /// Create
 
@@ -435,6 +437,13 @@ public class InventarioItemService {
         return inventario.getListaDeEspera().stream()
                 .map(reservaMapper::toResponse)
                 .toList();
+    }
+
+    public void cancelarReserva(int inventarioId, int reservaId) {
+        listaDeEsperaWorkflowService.cancelarReserva(
+                inventarioId,
+                reservaId
+        );
     }
 
     /// Helpers privados

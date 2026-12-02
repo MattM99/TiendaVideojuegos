@@ -274,4 +274,13 @@ public class InventarioItemController {
         );
     }
 
+    @PatchMapping("/{inventarioId}/reservas/{reservaId}/cancelar")
+    public ResponseEntity<Void> cancelarReserva(
+            @PathVariable Integer inventarioId,
+            @PathVariable Integer reservaId
+    ) {
+        inventarioItemService.cancelarReserva(inventarioId, reservaId);
+        return ResponseEntity.noContent().build();
+    }
+
 }
