@@ -404,15 +404,9 @@ public class InventarioItemService {
             );
         }
 
-        boolean yaReservo = inventario.getListaDeEspera().stream()
-                .anyMatch(r ->
-                        r.getPersona().getDni().equals(persona.getDni())
-                                && r.getEstadoReserva() == EstadoReserva.PENDIENTE
-                );
-
-        if (yaReservo) {
+        if (inventario.tieneReservaActivaPara(persona)) {
             throw new BusinessException(
-                    "La persona ya posee una reserva pendiente para este videojuego."
+                    "La persona ya posee una reserva activa para este videojuego."
             );
         }
 

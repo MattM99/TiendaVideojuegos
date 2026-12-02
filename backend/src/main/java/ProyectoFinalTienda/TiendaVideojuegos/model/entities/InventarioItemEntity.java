@@ -166,6 +166,15 @@ public class InventarioItemEntity {
                 .findFirst();
     }
 
+    public boolean tieneReservaActivaPara(PersonaEntity persona) {
+        return listaDeEspera.stream()
+                .anyMatch(reserva ->
+                        reserva.getPersona().getPersonaId() == persona.getPersonaId()
+                                && (reserva.getEstadoReserva() == EstadoReserva.PENDIENTE
+                                || reserva.getEstadoReserva() == EstadoReserva.NOTIFICADA)
+                );
+    }
+
     public Optional<ReservaEntity> obtenerSiguienteReservaPendiente() {
         return this.listaDeEspera.stream()
                 .filter(r -> r.getEstadoReserva() == EstadoReserva.PENDIENTE)
