@@ -361,6 +361,30 @@ public class InventarioItemService {
         return mapearResponse(inventarioItemRepository.save(existente));
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventarioItemResponse darDeAlta(int id) {
+
+        InventarioItemEntity existente = bloquearInventario(id);
+
+        if (existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario ya se encuentra activo."
+            );
+        }
+
+        if (!existente.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "No se puede dar de alta el inventario porque el videojuego asociado está dado de baja."
+            );
+        }
+
+        existente.setActivo(true);
+
+        return mapearResponse(
+                inventarioItemRepository.save(existente)
+        );
+    }
+
     /// Aggregate root
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
