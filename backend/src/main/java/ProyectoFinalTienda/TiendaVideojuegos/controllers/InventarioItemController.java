@@ -220,6 +220,20 @@ public class InventarioItemController {
         return ResponseEntity.ok(response);
     }
 
+    @Operation(
+            summary = "Dar de alta inventario",
+            description = "Reactiva un inventario dado de baja, estableciendo activo=true."
+    )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PatchMapping("/{id}/alta")
+    public ResponseEntity<InventarioItemResponse> darDeAlta(@PathVariable int id) {
+
+        InventarioItemResponse response =
+                inventarioItemService.darDeAlta(id);
+
+        return ResponseEntity.ok(response);
+    }
+
 // SOLO PARA PRUEBAS; NO ESTARIA EXPUESTO REALMENTE.
 //    @Operation(
 //            summary = "Disminuir stock",
