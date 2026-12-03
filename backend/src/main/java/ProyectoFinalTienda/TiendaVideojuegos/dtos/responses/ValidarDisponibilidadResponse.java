@@ -22,7 +22,8 @@ public class ValidarDisponibilidadResponse {
             int cantidadSolicitada,
             int stockLibre,
             int cantidadDisponibleParaCliente,
-            boolean reservaPropiaVigente,
+            boolean tieneReservaNotificadaVigente,
+            boolean tieneReservaPendienteONotificada,
             String motivo
     ) {}
 }
