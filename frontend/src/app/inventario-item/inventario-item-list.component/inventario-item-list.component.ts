@@ -7,6 +7,8 @@ import { CommonModule } from '@angular/common';
 import { VideojuegoService } from '../../videojuego/videojuego.service';
 import { VideojuegoModel } from '../../videojuego/videojuego.model';
 import { AuthService } from '../../auth/auth-service/auth';
+import { finalize } from 'rxjs/operators';
+import { obtenerMensajeError } from '../../shared/error/error-response';
 
 @Component({
   selector: 'app-inventario-item-list.component',
@@ -22,6 +24,12 @@ export class InventarioItemListComponent implements OnInit {
   private auth = inject(AuthService);
 
   usuario = computed(() => this.auth.currentUser());
+  puedeAdministrar = computed(() => {
+    const rol = this.usuario()?.rol;
+    return rol === 'FOUNDER' || rol === 'ADMINISTRADOR';
+  });
+
+  reactivando = signal(false);
 
   inventarioItemsWithTitle = signal<{ item: InventarioItemModel; titulo: string }[]>([]);
   videojuegos = signal<VideojuegoModel[]>([]);
@@ -273,6 +281,46 @@ export class InventarioItemListComponent implements OnInit {
     this.service.delete(id).subscribe({
       next: () => this.loadInventario(),
       error: () => alert('Error al eliminar el item del inventario'),
+    });
+  }
+
+  darDeAlta(item: InventarioItemModel) {
+    const id = item.inventarioId;
+
+    if (
+      !id ||
+      item.activo !== false ||
+      !this.puedeAdministrar() ||
+      this.reactivando()
+    ) return;
+
+    const titulo = item.videojuego?.titulo || 'este videojuego';
+
+    if (!confirm(
+      `¿Querés dar de alta el inventario de «${titulo}» para ${item.plataforma}?`
+    )) return;
+
+    this.reactivando.set(true);
+
+    this.service.darDeAlta(id).pipe(
+      finalize(() => this.reactivando.set(false))
+    ).subscribe({
+      next: (body) => {
+        this.inventarioItemsWithTitle.update(items =>
+          items.map(iwt =>
+            iwt.item.inventarioId === id
+              ? { item: body, titulo: body.videojuego?.titulo || iwt.titulo }
+              : iwt
+          )
+        );
+
+        this.loadInventario();
+
+        alert('El inventario se dio de alta correctamente.');
+      },
+      error: err => alert(
+        obtenerMensajeError(err, 'Error al dar de alta el inventario.')
+      )
     });
   }
 

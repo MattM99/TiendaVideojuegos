@@ -185,6 +185,12 @@
         <button (click)="delete(iwt.item.inventarioId)">
           Eliminar
         </button>
+      } @else if (puedeAdministrar()) {
+        <button
+          (click)="darDeAlta(iwt.item)"
+          [disabled]="reactivando()">
+          Dar de alta
+        </button>
       }
 
     </span>
