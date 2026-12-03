@@ -148,47 +148,85 @@
     @let disponibilidadItem = obtenerDisponibilidad(detalle.controls.inventarioItemId.value);
     <div [formGroupName]="$index" class="detalle-card">
 
-      <!-- JUEGO -->
-      <select formControlName="inventarioItemId">
-        <option [ngValue]="null">Seleccione un juego</option>
+    <!-- RESERVA PROPIA NOTIFICADA Y VIGENTE -->
+      @if (disponibilidadItem?.tieneReservaNotificadaVigente &&
+          disponibilidadItem?.cantidadSolicitada === 1 &&
+          !disponibilidadItem?.motivo) {
 
-        @for (item of inventario(); track item.inventarioId) {
-        <option [ngValue]="item.inventarioId">
-          ({{ item.plataforma }}) {{ item.videojuego.titulo }}
-        </option>
-        }
-      </select>
-
-      @if (detalle.get('inventarioItemId')?.touched &&
-      detalle.get('inventarioItemId')?.hasError('required')) {
-      <small class="error">Seleccione un juego</small>
-      }
-
-      <!-- CANTIDAD -->
-      <input type="number" min="1" formControlName="cantidad" />
-
-      @if (detalle.get('cantidad')?.touched && detalle.get('cantidad')?.hasError('min')) {
-        <small class="error">Cantidad mínima: 1</small>
-      }
-
-      @if (detalle.get('cantidad')?.touched && detalle.get('cantidad')?.hasError('pattern')) {
-        <small class="error">La cantidad debe ser un número entero.</small>
-      }
-
-      <!-- RESERVA PROPIA NOTIFICADA Y VIGENTE -->
-      @if (disponibilidadItem?.tieneReservaNotificadaVigente) {
-        <div class="stock-success-box">
+      <div class="stock-success-box">
+        <div>
           <small class="success">
             Esta persona tiene una reserva notificada y vigente.
-            Puede retirar 1 unidad.
           </small>
         </div>
+
+        <div>
+          <strong>Juego reservado:</strong>
+        </div>
+
+        @for (item of inventario(); track item.inventarioId) {
+          @if (item.inventarioId === detalle.controls.inventarioItemId.value) {
+            <div>
+              <span>({{ item.plataforma }}) {{ item.videojuego.titulo }}</span>
+            </div>
+          }
+        }
+
+        <div>
+          <strong>Cantidad: 1 unidad</strong>
+        </div>
+      </div>
+
+      } @else {
+
+        <!-- JUEGO -->
+        <select formControlName="inventarioItemId">
+          <option [ngValue]="null">Seleccione un juego</option>
+
+          @for (item of inventario(); track item.inventarioId) {
+            <option [ngValue]="item.inventarioId">
+              ({{ item.plataforma }}) {{ item.videojuego.titulo }}
+            </option>
+          }
+        </select>
+
+        @if (detalle.get('inventarioItemId')?.touched &&
+            detalle.get('inventarioItemId')?.hasError('required')) {
+          <small class="error">Seleccione un juego</small>
+        }
+
+        <!-- CANTIDAD -->
+        <input type="number" min="1" formControlName="cantidad" />
+
+        @if (detalle.get('cantidad')?.touched &&
+            detalle.get('cantidad')?.hasError('min')) {
+          <small class="error">Cantidad mínima: 1</small>
+        }
+
+        @if (detalle.get('cantidad')?.touched &&
+            detalle.get('cantidad')?.hasError('pattern')) {
+          <small class="error">La cantidad debe ser un número entero.</small>
+        }
       }
 
       <!-- MOTIVO DE INDISPONIBILIDAD -->
       @if (disponibilidadItem?.motivo; as motivo) {
         <div class="stock-error-box" role="alert">
           <small class="error">{{ motivo }}</small>
+        </div>
+      }
+
+      <!-- PERSONA YA EN LISTA DE ESPERA -->
+      @if (disponibilidadItem &&
+          disponibilidadItem.tieneReservaPendienteONotificada &&
+          !disponibilidadItem.tieneReservaNotificadaVigente &&
+          (detalle.controls.cantidad.value ?? 0) > disponibilidadItem.stockLibre) {
+
+        <div class="stock-error-box" role="status">
+          <small class="hint">
+            Esta persona ya está en la lista de espera para este juego.
+            No puede reservar otra copia.
+          </small>
         </div>
       }
 
