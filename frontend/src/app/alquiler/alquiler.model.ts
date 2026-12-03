@@ -78,6 +78,7 @@ export interface DisponibilidadItem {
   cantidadSolicitada: number;
   stockLibre: number;
   cantidadDisponibleParaCliente: number;
-  reservaPropiaVigente: boolean;
+  tieneReservaNotificadaVigente: boolean;
+  tieneReservaPendienteONotificada: boolean;
   motivo: string | null;
 }

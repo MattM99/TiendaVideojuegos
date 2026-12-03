@@ -175,32 +175,33 @@
         <small class="error">La cantidad debe ser un número entero.</small>
       }
 
-      @if (disponibilidadItem && disponibilidadItem.reservaPropiaVigente &&
-        disponibilidadItem.cantidadDisponibleParaCliente >= disponibilidadItem.cantidadSolicitada) {
-        <div class="stock-error-box">
-          <small class="success">Tenés 1 unidad reservada para este cliente</small>
+      <!-- RESERVA PROPIA NOTIFICADA Y VIGENTE -->
+      @if (disponibilidadItem?.tieneReservaNotificadaVigente) {
+        <div class="stock-success-box">
+          <small class="success">
+            Esta persona tiene una reserva notificada y vigente.
+            Puede retirar 1 unidad.
+          </small>
         </div>
       }
 
+      <!-- MOTIVO DE INDISPONIBILIDAD -->
       @if (disponibilidadItem?.motivo; as motivo) {
         <div class="stock-error-box" role="alert">
           <small class="error">{{ motivo }}</small>
         </div>
       }
 
-      @if (detalle.controls.inventarioItemId.value !== null &&
-        !disponibilidadItem?.reservaPropiaVigente &&
-        (detalle.controls.cantidad.value ?? 0) > (disponibilidadItem?.stockLibre ?? obtenerStockDisponible($index))) {
+      <!-- OPCIÓN DE RESERVAR -->
+      @if (disponibilidadItem &&
+          !disponibilidadItem.tieneReservaPendienteONotificada &&
+          !disponibilidadItem.tieneReservaNotificadaVigente &&
+          (detalle.controls.cantidad.value ?? 0) > disponibilidadItem.stockLibre) {
         <div class="stock-error-box">
           <small class="hint">
-            Stock libre: {{ disponibilidadItem?.stockLibre ?? obtenerStockDisponible($index) }}
+            Stock libre: {{ disponibilidadItem.stockLibre }}
           </small>
-
-          <button
-            type="button"
-            class="btn-reservar"
-            (click)="reservarDetalle($index)"
-          >
+          <button type="button" class="btn-reservar" (click)="reservarDetalle($index)">
             Reservar
           </button>
         </div>
