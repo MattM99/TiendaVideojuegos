@@ -95,7 +95,7 @@ class AlquilerDisponibilidadTest {
         assertAll(
                 () -> assertTrue(resultado.isPuedeCrearAlquiler()),
                 () -> assertTrue(resultado.getFaltantes().isEmpty()),
-                () -> assertTrue(disponibilidad.reservaPropiaVigente()),
+                () -> assertTrue(disponibilidad.tieneReservaNotificadaVigente()),
                 () -> assertEquals(1, disponibilidad.cantidadDisponibleParaCliente()),
                 () -> assertEquals(0, disponibilidad.stockLibre()),
                 () -> assertEquals(0, inventario.getStockDisponible()),

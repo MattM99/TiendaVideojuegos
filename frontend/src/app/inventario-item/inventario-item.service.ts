@@ -141,6 +141,13 @@ export class InventarioItemService {
     return this.http.patch<InventarioItemModel>(`${this.apiUrl}/${id}/baja`, {});
   }
 
+  darDeAlta(id: string | number): Observable<InventarioItemModel> {
+    return this.http.patch<InventarioItemModel>(
+      `${this.apiUrl}/${id}/alta`,
+      {}
+    );
+  }
+
   getStockTotal(id: string | number): Observable<number> {
     return this.http.get<number>(`${this.apiUrl}/${id}/stock-total`);
   }

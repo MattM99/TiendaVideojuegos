@@ -52,6 +52,8 @@ public class InventarioItemService {
     private ReservaMapper reservaMapper;
     @Autowired
     private PersonaRepository  personaRepository;
+    @Autowired
+    private ListaDeEsperaWorkflowService listaDeEsperaWorkflowService;
 
     /// Create
 
@@ -359,6 +361,30 @@ public class InventarioItemService {
         return mapearResponse(inventarioItemRepository.save(existente));
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventarioItemResponse darDeAlta(int id) {
+
+        InventarioItemEntity existente = bloquearInventario(id);
+
+        if (existente.isActivo()) {
+            throw new BusinessException(
+                    "El inventario ya se encuentra activo."
+            );
+        }
+
+        if (!existente.getVideojuego().isActivo()) {
+            throw new BusinessException(
+                    "No se puede dar de alta el inventario porque el videojuego asociado está dado de baja."
+            );
+        }
+
+        existente.setActivo(true);
+
+        return mapearResponse(
+                inventarioItemRepository.save(existente)
+        );
+    }
+
     /// Aggregate root
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -402,15 +428,9 @@ public class InventarioItemService {
             );
         }
 
-        boolean yaReservo = inventario.getListaDeEspera().stream()
-                .anyMatch(r ->
-                        r.getPersona().getDni().equals(persona.getDni())
-                                && r.getEstadoReserva() == EstadoReserva.PENDIENTE
-                );
-
-        if (yaReservo) {
+        if (inventario.tieneReservaActivaPara(persona)) {
             throw new BusinessException(
-                    "La persona ya posee una reserva pendiente para este videojuego."
+                    "La persona ya posee una reserva activa para este videojuego."
             );
         }
 
@@ -435,6 +455,13 @@ public class InventarioItemService {
         return inventario.getListaDeEspera().stream()
                 .map(reservaMapper::toResponse)
                 .toList();
+    }
+
+    public void cancelarReserva(int inventarioId, int reservaId) {
+        listaDeEsperaWorkflowService.cancelarReserva(
+                inventarioId,
+                reservaId
+        );
     }
 
     /// Helpers privados

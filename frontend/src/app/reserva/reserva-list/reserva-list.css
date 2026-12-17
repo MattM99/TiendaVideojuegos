@@ -136,6 +136,39 @@ tbody tr:hover {
   color: #f4f4f5;
 }
 
+/* ACCIONES */
+.acciones-cell {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cancelar-btn {
+  background: #7f1d1d;
+  color: #fee2e2;
+  border: 1px solid #991b1b;
+  padding: 7px 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.cancelar-btn:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #dc2626;
+  transform: translateY(-1px);
+}
+
+.cancelar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sin-acciones {
+  color: #64748b;
+}
+
 /* MENSAJES */
 .loading,
 .empty-message {

@@ -102,11 +102,13 @@ public class AlquilerService {
         return inventarios;
     }
 
-    private void construirDetalle(
-            DetalleAlquilerRequest request, AlquilerEntity alquiler, PersonaEntity persona, InventarioItemEntity inventario) {
+    private void construirDetalle(DetalleAlquilerRequest request,
+                                  AlquilerEntity alquiler,
+                                  PersonaEntity persona,
+                                  InventarioItemEntity inventario) {
         validarInventarioHabilitado(inventario);
         ReservaEntity reservaPropia = buscarReservaPropiaNotificada(persona, inventario);
-        DisponibilidadItem disponibilidad = evaluarDisponibilidad(inventario, request.getCantidad(), reservaPropia);
+        DisponibilidadItem disponibilidad = evaluarDisponibilidad(inventario, request.getCantidad(), reservaPropia, persona);
         if (disponibilidad.motivo() != null) {
             throw new BusinessException(disponibilidad.motivo());
         }
@@ -429,7 +431,7 @@ public class AlquilerService {
         for (DetalleAlquilerRequest detalle : request.getDetalles()) {
             InventarioItemEntity inventario = obtenerInventarioHabilitado(detalle.getInventarioItemId());
             ReservaEntity reservaPropia = buscarReservaPropiaNotificada(persona, inventario);
-            DisponibilidadItem item = evaluarDisponibilidad(inventario, detalle.getCantidad(), reservaPropia);
+            DisponibilidadItem item = evaluarDisponibilidad(inventario, detalle.getCantidad(), reservaPropia, persona);
             disponibilidad.add(item);
 
             if (item.motivo() != null) {
@@ -475,30 +477,56 @@ public class AlquilerService {
     }
 
     private DisponibilidadItem evaluarDisponibilidad(
-            InventarioItemEntity inventario, int cantidad, ReservaEntity reservaPropia) {
+            InventarioItemEntity inventario,
+            int cantidad,
+            ReservaEntity reservaPropia,
+            PersonaEntity personaActual) {
+
         int inventarioId = inventario.getInventarioItemId();
         int stockLibre = inventario.getStockDisponible();
 
+        boolean tieneReservaPendienteONotificada =
+                inventario.tieneReservaActivaPara(personaActual);
+
         if (reservaPropia != null) {
-            if (reservaPropia.getFechaNotificacion() == null || reservaPropia.estaVencida(LocalDateTime.now())) {
-                return new DisponibilidadItem(inventarioId, cantidad, stockLibre, 0, false,
-                        "La reserva ya no está vigente.");
+
+            if (reservaPropia.estaVencida(LocalDateTime.now())) {
+                return new DisponibilidadItem(
+                        inventarioId, cantidad, stockLibre, 0,
+                        false, false,
+                        "La reserva ya no está vigente."
+                );
             }
+
             String motivo = cantidad == 1 ? null
                     : "Una reserva permite retirar una única unidad del mismo videojuego.";
-            return new DisponibilidadItem(inventarioId, cantidad, stockLibre, 1, true, motivo);
+
+            return new DisponibilidadItem(
+                    inventarioId, cantidad, stockLibre, 1,
+                    true, true, motivo
+            );
         }
 
         if (inventario.getListaDeEspera().stream()
-                .anyMatch(reserva -> reserva.getEstadoReserva() == EstadoReserva.NOTIFICADA)) {
-            return new DisponibilidadItem(inventarioId, cantidad, stockLibre, 0, false,
-                    "Este videojuego está reservado para otro cliente.");
+                .anyMatch(reserva ->
+                        reserva.getEstadoReserva() == EstadoReserva.NOTIFICADA)) {
+
+            return new DisponibilidadItem(
+                    inventarioId, cantidad, stockLibre, 0,
+                    false, tieneReservaPendienteONotificada,
+                    "Este videojuego está reservado para otro cliente."
+            );
         }
 
         String motivo = cantidad <= stockLibre ? null
-                : "El item: " + inventarioId + " no tiene suficiente stock disponible para disminuir. Copias disponibles: "
-                        + stockLibre;
-        return new DisponibilidadItem(inventarioId, cantidad, stockLibre, stockLibre, false, motivo);
+                : "El item: " + inventarioId
+                + " no tiene suficiente stock disponible para disminuir. Copias disponibles: "
+                + stockLibre;
+
+        return new DisponibilidadItem(
+                inventarioId, cantidad, stockLibre, stockLibre,
+                false, tieneReservaPendienteONotificada, motivo
+        );
     }
 
 }

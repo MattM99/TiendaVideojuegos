@@ -48,6 +48,7 @@
             <th>Fecha de reserva</th>
             <th>Estado</th>
             <th>Fecha de notificación</th>
+            <th>Acciones</th>
           </tr>
         </thead>
 
@@ -70,6 +71,25 @@
 
               <td>
                 {{ formatearFecha(row.reserva.fechaNotificacion) }}
+              </td>
+
+              <td class="acciones-cell">
+                @if (
+                  row.reserva.estadoReserva === 'PENDIENTE' ||
+                  row.reserva.estadoReserva === 'NOTIFICADA'
+                ) {
+                  <button
+                    class="cancelar-btn"
+                    (click)="cancelarReserva(row)"
+                    [disabled]="cancelandoReservaId() !== null"
+                  >
+                    {{ cancelandoReservaId() === row.reserva.reservaId
+                        ? 'Cancelando...'
+                        : 'Cancelar' }}
+                  </button>
+                } @else {
+                  <span class="sin-acciones">—</span>
+                }
               </td>
             </tr>
           }

@@ -220,6 +220,20 @@ public class InventarioItemController {
         return ResponseEntity.ok(response);
     }
 
+    @Operation(
+            summary = "Dar de alta inventario",
+            description = "Reactiva un inventario dado de baja, estableciendo activo=true."
+    )
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PatchMapping("/{id}/alta")
+    public ResponseEntity<InventarioItemResponse> darDeAlta(@PathVariable int id) {
+
+        InventarioItemResponse response =
+                inventarioItemService.darDeAlta(id);
+
+        return ResponseEntity.ok(response);
+    }
+
 // SOLO PARA PRUEBAS; NO ESTARIA EXPUESTO REALMENTE.
 //    @Operation(
 //            summary = "Disminuir stock",
@@ -272,6 +286,15 @@ public class InventarioItemController {
         return ResponseEntity.ok(
                 inventarioItemService.obtenerReservas(inventarioId)
         );
+    }
+
+    @PatchMapping("/{inventarioId}/reservas/{reservaId}/cancelar")
+    public ResponseEntity<Void> cancelarReserva(
+            @PathVariable Integer inventarioId,
+            @PathVariable Integer reservaId
+    ) {
+        inventarioItemService.cancelarReserva(inventarioId, reservaId);
+        return ResponseEntity.noContent().build();
     }
 
 }

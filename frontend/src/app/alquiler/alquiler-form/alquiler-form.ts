@@ -212,10 +212,20 @@ export class AlquilerForm implements OnInit {
     return item?.stockDisponible ?? 0;
   }
 
-  reservarDetalle(index: number): void {
-    const inventarioId = this.detalles.at(index).get('inventarioItemId')?.value;
+reservarDetalle(index: number): void {
+    const detalle = this.detalles.at(index);
+    const inventarioId = detalle.get('inventarioItemId')?.value;
+    const cantidadSolicitada = detalle.get('cantidad')?.value;
 
-    if (!inventarioId) return;
+    if (!inventarioId || !cantidadSolicitada) return;
+
+    const confirmar = confirm(
+      `Solicitaste ${cantidadSolicitada} copias de este juego, pero no hay stock suficiente.\n\n` +
+      `Solo podrás reservar 1 copia por el momento.\n\n` +
+      `¿Deseás continuar con la reserva de 1 sola copia?`
+    );
+
+    if (!confirmar) return;
 
     this.router.navigate(['/reservas/nueva', inventarioId]);
   }
