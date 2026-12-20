@@ -1,3 +1,5 @@
+import { MetodoPago } from '../models/metodo-pago.model';
+
 export interface AlquilerModel {
   alquilerId: number;
   activo?: boolean;
@@ -55,6 +57,7 @@ export interface PenalizacionResponse {
 }
 
 export interface PagoResponse {
+  metodoPago: MetodoPago;
   pagoId?: number;
   monto?: number;
   fechaPago?: string;

@@ -49,6 +49,40 @@ describe('CerrarAlquiler', () => {
     fixture.detectChanges();
   });
 
+  const opcionesEsperadas = [
+    ['Efectivo', 'EFECTIVO'],
+    ['Tarjeta de débito', 'DEBITO'],
+    ['Tarjeta de crédito', 'CREDITO'],
+    ['Transferencia', 'TRANSFERENCIA'],
+  ] as const;
+
+  it('muestra en orden los cuatro métodos de pago', () => {
+    const vista: HTMLElement = fixture.nativeElement;
+    const selector = vista.querySelector<HTMLSelectElement>('select[formControlName="metodoPago"]')!;
+
+    const etiquetas = Array.from(selector.options).slice(1).map(opcion => opcion.text.trim());
+
+    expect(etiquetas).toEqual(opcionesEsperadas.map(([etiqueta]) => etiqueta));
+  });
+
+  for (const [etiqueta, codigo] of opcionesEsperadas) {
+    it(`envía ${codigo} al cerrar con ${etiqueta}`, () => {
+      const vista: HTMLElement = fixture.nativeElement;
+      const selector = vista.querySelector<HTMLSelectElement>('select[formControlName="metodoPago"]')!;
+      const opcion = Array.from(selector.options).find(opcion => opcion.text.trim() === etiqueta)!;
+      selector.value = opcion.value;
+      selector.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      vista.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+      expect(servicio.cerrarAlquiler).toHaveBeenCalledTimes(1);
+      const [alquilerId, request] = servicio.cerrarAlquiler.calls.mostRecent().args;
+      expect(alquilerId).toBe(1);
+      expect<string>(request.metodoPago).toBe(codigo);
+    });
+  }
+
   it('envía el 100 % una sola vez y navega solo tras la confirmación', () => {
     const componente = fixture.componentInstance;
     componente.form.patchValue({ metodoPago: MetodoPago.TRANSFERENCIA, descuento: 100 });

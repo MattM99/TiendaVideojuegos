@@ -17,8 +17,13 @@ export class CerrarAlquiler implements OnInit {
 
   alquilerId!: number;
 
-  MetodoPago = MetodoPago;
-  metodosPago = Object.values(MetodoPago);
+  readonly metodosPago = Object.values(MetodoPago);
+  readonly etiquetasMetodoPago: Record<MetodoPago, string> = {
+    [MetodoPago.EFECTIVO]: 'Efectivo',
+    [MetodoPago.DEBITO]: 'Tarjeta de débito',
+    [MetodoPago.CREDITO]: 'Tarjeta de crédito',
+    [MetodoPago.TRANSFERENCIA]: 'Transferencia',
+  };
   form!: FormGroup;
   errorMessage = signal('');
   cerrando = signal(false);
